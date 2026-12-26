@@ -117,7 +117,7 @@
                 </TextBox.Resources>
             </TextBox>
             <FontIcon Glyph="&#xE721;" FontSize="14" Margin="14,0,0,0" HorizontalAlignment="Left" Opacity="0.7" IsHitTestVisible="False" />
-            <Button Grid.Column="1" Style="{StaticResource IconButton}" Width="34" Height="34" FontSize="15" Content="&#xE8CB;" Click="Sort_Click"
+            <Button x:Name="SortButton" Grid.Column="1" Style="{StaticResource IconButton}" Width="34" Height="34" FontSize="15" Content="&#xE8CB;" Click="Sort_Click"
                     ToolTipService.ToolTip="{x:Bind text:Strings.SortAgain}" AutomationProperties.Name="{x:Bind text:Strings.SortAgain}" />
         </Grid>
 
@@ -235,7 +235,24 @@
                 <Button Grid.Column="2" Style="{StaticResource IconButton}" Width="28" Height="28" Margin="4,0,0,0" FontSize="11" Content="&#xE711;" IsTabStop="False" Click="CancelReserved_Click"
                         ToolTipService.ToolTip="{x:Bind text:Strings.CancelPlayNext}" AutomationProperties.Name="{x:Bind text:Strings.CancelPlayNext}" />
             </Grid>
-            <TextBlock x:Name="CountText" Grid.Column="1" VerticalAlignment="Center" FontSize="13" Foreground="{StaticResource TextSoft}" />
+            <!-- 예약 취소와 붙어 있으면 잘못 누르기 쉬워 곡 수를 사이에 둔다 -->
+            <StackPanel Grid.Column="1" Orientation="Horizontal">
+                <TextBlock x:Name="CountText" VerticalAlignment="Center" FontSize="13" Foreground="{StaticResource TextSoft}" />
+                <!-- 아이콘의 오른쪽 끝을 줄의 시간에 맞춘다. 포커스를 받으면 사라질 때 검색창으로 넘어가 단축키가 막힌다 -->
+                <Button x:Name="ClearButton" Style="{StaticResource IconButton}" Width="28" Height="28" Margin="4,0,-7,0" FontSize="14" Content="&#xE74D;" IsTabStop="False"
+                        ToolTipService.ToolTip="{x:Bind text:Strings.ClearPlaylist}" AutomationProperties.Name="{x:Bind text:Strings.ClearPlaylist}">
+                    <Button.Flyout>
+                        <Flyout x:Name="ClearFlyout" Placement="TopEdgeAlignedRight">
+                            <StackPanel Width="250">
+                                <TextBlock Text="{x:Bind text:Strings.ClearQuestion}" FontFamily="{StaticResource ContentControlThemeFontFamily}" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                <TextBlock Text="{x:Bind text:Strings.FilesStay}" FontFamily="{StaticResource ContentControlThemeFontFamily}" Margin="0,4,0,0" FontSize="13" TextWrapping="Wrap" Foreground="{StaticResource TextSoft}" />
+                                <!-- 다른 곳을 누르면 취소된다. 열릴 때 포커스를 받으면 무심코 누른 스페이스나 Enter로 비워진다 -->
+                                <Button MinWidth="76" Margin="0,14,0,0" HorizontalAlignment="Right" Content="{x:Bind text:Strings.Clear}" IsTabStop="False" Click="Clear_Click" />
+                            </StackPanel>
+                        </Flyout>
+                    </Button.Flyout>
+                </Button>
+            </StackPanel>
         </Grid>
     </Grid>
 </UserControl>

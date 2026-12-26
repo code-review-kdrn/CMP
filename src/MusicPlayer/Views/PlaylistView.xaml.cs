@@ -108,7 +108,11 @@ public sealed partial class PlaylistView : UserControl
         NoMatchHint.Visibility = !empty && Searching && _found.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private void ShowCount() => CountText.Text = Strings.TotalSongs(_player.Tracks.Count);
+    private void ShowCount()
+    {
+        CountText.Text = Strings.TotalSongs(_player.Tracks.Count);
+        ClearButton.Visibility = _player.Tracks.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
 
     private void ShowReserved()
     {
@@ -450,6 +454,20 @@ public sealed partial class PlaylistView : UserControl
     {
         _library.Remove(tracks);
         RefreshFound();
+    }
+
+    // 찾는 중이어도 보이는 곡만이 아니라 전체를 비운다. 곡마다 줄이 따로 움직이지 않게 목록을 떼어 놓는다
+    private void Clear_Click(object sender, RoutedEventArgs e)
+    {
+        ClearFlyout.Hide();
+        HideInfo();
+        _scroll?.Stop();
+        TrackList.ItemsSource = null;
+        _library.Remove([.. _player.Tracks]);
+        SearchBox.Text = "";
+        Search();
+        ShowTracks();
+        SortButton.Focus(FocusState.Pointer);       // 검색창에 남아 있으면 단축키를 쓸 수 없다
     }
 
     // 연달아 지울 때 재생으로 이어지지 않게 막는다

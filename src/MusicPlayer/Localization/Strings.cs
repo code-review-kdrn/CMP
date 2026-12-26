@@ -69,6 +69,10 @@ public static class Strings
     public static string CancelPlayNext => In("다음 재생곡 예약 취소", "Cancel play next", "「次に再生」を取り消す");
     public static string RemoveFromList => In("목록에서 삭제", "Remove from list", "リストから削除");
     public static string RemoveSongs(int count) => In($"{count}곡 목록에서 삭제", $"Remove {Songs(count)} from list", $"{count}曲をリストから削除");
+    public static string ClearPlaylist => In("재생목록 비우기", "Clear playlist", "再生リストを空にする");
+    public static string ClearQuestion => In("재생목록을 비울까요?", "Clear the playlist?", "再生リストを空にしますか？");
+    public static string FilesStay => In("음악 파일은 지워지지 않습니다", "Your music files won't be deleted", "音楽ファイルは削除されません");
+    public static string Clear => In("비우기", "Clear", "空にする");
     public static string SongCount(int count) => In($"{count}곡", Songs(count), $"{count}曲");
     public static string TotalSongs(int count) => In($"총 {count}곡", Songs(count), $"全{count}曲");
     public static string UnknownArtist => In("알 수 없는 아티스트", "Unknown artist", "不明なアーティスト");
