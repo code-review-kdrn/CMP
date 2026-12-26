@@ -89,6 +89,7 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
         <!-- 곡 찾기와 정렬. 목록의 줄과 좌우를 맞춘다 -->
@@ -211,6 +212,31 @@
                 <FontIcon Glyph="&#xE74B;" FontSize="13" />
                 <TextBlock Text="{x:Bind text:Strings.InsertBottom}" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource TextStrong}" />
             </StackPanel>
+        </Grid>
+
+        <!-- 전체 곡 수와 예약한 곡. 목록이 덜 줄어들게 창 아래 여백에 걸친다 -->
+        <Grid Grid.Row="2" Height="44" Margin="24,0,11,-14" ColumnSpacing="16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Rectangle Grid.ColumnSpan="2" Height="1" VerticalAlignment="Top" Fill="#38FFFFFF" />
+            <TextBlock x:Name="CountText" VerticalAlignment="Center" FontSize="13" Foreground="{StaticResource TextSoft}" />
+            <Grid x:Name="ReservedArea" Grid.Column="1" HorizontalAlignment="Right" Background="Transparent" Visibility="Collapsed">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <!-- 목록이 좁으면 곡 이름이 더 보이게 뺀다 (ChooseRows) -->
+                <Border x:Name="ReservedBadge" Margin="0,0,8,0" Padding="6,1" CornerRadius="4" VerticalAlignment="Center" Background="#40FFFFFF">
+                    <TextBlock Text="{x:Bind text:Strings.NextTrack}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextStrong}" />
+                </Border>
+                <TextBlock x:Name="ReservedTitle" Grid.Column="1" VerticalAlignment="Center" FontSize="13" TextTrimming="CharacterEllipsis" Foreground="{StaticResource TextStrong}" />
+                <!-- 포커스를 받으면 사라질 때 검색창으로 넘어가 단축키가 막힌다 -->
+                <Button Grid.Column="2" Style="{StaticResource IconButton}" Width="28" Height="28" Margin="4,0,0,0" FontSize="11" Content="&#xE711;" IsTabStop="False" Click="CancelReserved_Click"
+                        ToolTipService.ToolTip="{x:Bind text:Strings.CancelPlayNext}" AutomationProperties.Name="{x:Bind text:Strings.CancelPlayNext}" />
+            </Grid>
         </Grid>
     </Grid>
 </UserControl>

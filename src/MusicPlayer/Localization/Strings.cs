@@ -70,6 +70,7 @@ public static class Strings
     public static string RemoveFromList => In("목록에서 삭제", "Remove from list", "リストから削除");
     public static string RemoveSongs(int count) => In($"{count}곡 목록에서 삭제", $"Remove {Songs(count)} from list", $"{count}曲をリストから削除");
     public static string SongCount(int count) => In($"{count}곡", Songs(count), $"{count}曲");
+    public static string TotalSongs(int count) => In($"총 {count}곡", Songs(count), $"全{count}曲");
     public static string UnknownArtist => In("알 수 없는 아티스트", "Unknown artist", "不明なアーティスト");
 
     // ------------------------------------------------------------ 파일 정보

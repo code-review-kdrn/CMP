@@ -40,9 +40,11 @@ public sealed class Player
         get;
         set
         {
+            if (field == value) return;
             if (field is not null) field.IsReserved = false;
             field = value;
             if (field is not null) field.IsReserved = true;
+            ReservedChanged?.Invoke();
         }
     }
 
@@ -86,6 +88,8 @@ public sealed class Player
     public event Action? PositionChanged;
     /// <summary>셔플이나 반복이 바뀜.</summary>
     public event Action? ModeChanged;
+    /// <summary>예약한 곡이 바뀌거나 비워짐.</summary>
+    public event Action? ReservedChanged;
     public event Action<string>? Failed;
     /// <summary>곡이 목록에 들어옴 (처음 들어온 곡의 순서).</summary>
     public event Action<int>? TracksAdded;

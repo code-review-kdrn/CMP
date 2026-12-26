@@ -86,8 +86,10 @@ public sealed partial class PlaylistView : UserControl
         };
         player.TracksAdded += at => BringToCenter(player.Tracks[at], false);     // 보고 있는 자리에 넣었으면 목록이 움직이지 않게
         RegisterPropertyChangedCallback(VisibilityProperty, (_, _) => DispatcherQueue.TryEnqueue(ScrollToWanted));
-        player.Tracks.CollectionChanged += (_, _) => { ShowHints(); RefreshFoundSoon(); };
+        player.Tracks.CollectionChanged += (_, _) => { ShowHints(); ShowCount(); RefreshFoundSoon(); };
         ShowHints();
+        ShowCount();
+        player.ReservedChanged += ShowReserved;
         Languages.Changed += ShowLanguage;
         theme.Changed += ShowAccent;
         ShowAccent();
@@ -104,6 +106,16 @@ public sealed partial class PlaylistView : UserControl
         bool empty = _player.Tracks.Count == 0;
         EmptyHint.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
         NoMatchHint.Visibility = !empty && Searching && _found.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void ShowCount() => CountText.Text = Strings.TotalSongs(_player.Tracks.Count);
+
+    private void ShowReserved()
+    {
+        var track = _player.Reserved;
+        ReservedArea.Visibility = track is null ? Visibility.Collapsed : Visibility.Visible;
+        ReservedTitle.Text = track?.Title ?? "";
+        ToolTipService.SetToolTip(ReservedTitle, track is null ? null : $"{track.Title}\n{track.Artist}");     // 길어서 잘린 이름도 볼 수 있게
     }
 
     /// <summary>목록에서 고른 곡을 재생한다. 고른 곡이 없으면 false.</summary>
@@ -126,6 +138,8 @@ public sealed partial class PlaylistView : UserControl
     {
         if (_player.Tracks.Contains(track)) _player.Reserved = track.IsReserved ? null : track;
     }
+
+    private void CancelReserved_Click(object sender, RoutedEventArgs e) => _player.Reserved = null;
 
     // ------------------------------------------------------------ 찾기
     // 보이는 목록만 추리고, 재생 순서는 원래 목록을 따른다
@@ -234,6 +248,7 @@ public sealed partial class PlaylistView : UserControl
         bool simple = ActualWidth < SimpleBelow;
         if (simple == _simple || Visibility != Visibility.Visible) return;
         _simple = simple;
+        ReservedBadge.Visibility = simple ? Visibility.Collapsed : Visibility.Visible;
         BuildRows();
     }
 
@@ -259,6 +274,8 @@ public sealed partial class PlaylistView : UserControl
     {
         Bindings.Update();
         BuildRows();
+        ShowCount();
+        ShowReserved();
         RefreshFound();     // 아티스트가 없는 곡은 찾아지는 말이 달라진다
     }
 

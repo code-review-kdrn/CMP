@@ -9,7 +9,8 @@ public sealed class SpectrumAnalyzer
     private const double LowHz = 25, HighHz = 13000;      // 맨 왼쪽 막대는 가늘게 그리므로, 30Hz가 제 높이로 보이게 조금 더 아래에서 시작한다
     private const double ScaleHz = 200;     // 작을수록 저음이 화면에서 넓은 자리를 차지한다
     private const float RangeDb = 42;       // 가장 큰 막대에서 이만큼 작으면 높이 0
-    private const float QuietDb = -62;      // 이보다 조용한 곡은 억지로 키우지 않는다
+    private const float QuietDb = -45;      // 가장 큰 막대가 이보다 작으면 억지로 키우지 않는다. 곡의 조용한 도입부는 대개 이보다 크고, 시작 전의 잡음은 작다
+    private const float QuietDrop = 0.5f;   // 그런 소리는 작아진 것보다 이 비율만큼 더 낮춰서, 잡음에 막대가 솟지 않게 한다
     private const float Sharpness = 0.9f;   // 주변보다 튀는 음을 더 뾰족하게
     private const double BassHz = 160, BassEndHz = 600;     // 저음 보정이 온전히 걸리는 곳과 끝나는 곳
     private const float BassSharpness = 0.15f, BassLiftDb = 5;
@@ -74,12 +75,13 @@ public sealed class SpectrumAnalyzer
         float dt = Math.Min(0.25f, (now - _lastTick) / 1000f);
         _lastTick = now;
         _peakDb = Math.Max(QuietDb, Math.Max(loudest, _peakDb - 8 * dt));
+        float top = _peakDb + QuietDrop * Math.Max(0, QuietDb - loudest);
 
         for (int i = 0; i < n; i++)
         {
             var (_, _, _, sharp, bassDb, edge) = _bars[i];
             float db = _db[i] + sharp * (_db[i] - _smooth[i]) + bassDb;
-            double h = Math.Pow(Math.Max(0, (db - _peakDb + RangeDb) / RangeDb), 1.9);
+            double h = Math.Pow(Math.Max(0, (db - top + RangeDb) / RangeDb), 1.9);
             h = 1.05 * (1 - Math.Exp(-1.35 * h));       // 큰 음끼리도 높이 차이가 남도록 위쪽을 부드럽게 누른다
             bars[i] = (float)Math.Min(1, h * edge);
         }
