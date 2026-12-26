@@ -1,0 +1,460 @@
+using System.Collections.ObjectModel;
+using Microsoft.UI.Input;
+using Microsoft.UI.Text;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
+using MusicPlayer.Appearance;
+using MusicPlayer.Controls;
+using MusicPlayer.Library;
+using MusicPlayer.Localization;
+using MusicPlayer.Playback;
+using MusicPlayer.Settings;
+using Windows.System;
+
+namespace MusicPlayer.Views;
+
+/// <summary>재생목록. 두 번 눌러 재생하고, 끌어서 여러 곡을 고르거나 순서를 바꾸고, 고른 곡을 목록에서 뺄 수 있다.</summary>
+public sealed partial class PlaylistView : UserControl
+{
+    private static readonly TimeSpan InfoDelay = TimeSpan.FromSeconds(2);      // 마우스를 이만큼 올려 두면 파일 정보를 보여준다
+
+    private const double SimpleBelow = 340;     // 목록이 이보다 좁으면 간소한 줄로 보여준다
+
+    private Player _player = null!;
+    private MusicLibrary _library = null!;
+    private AppSettings _settings = null!;
+    private readonly ToolTip _info = new() { Placement = PlacementMode.Mouse, MaxWidth = 420, Padding = new Thickness(14, 10, 14, 12) };
+    private readonly DispatcherTimer _infoTimer = new() { Interval = InfoDelay };
+    private bool _simple;
+    private string[] _words = [];               // 찾는 말. 비어 있으면 목록 전체를 보여준다
+    private ObservableCollection<Track> _found = [];    // 찾는 말이 있을 때 보여주는 곡
+    private bool _refreshing;
+    private readonly DispatcherTimer _searchTimer = new() { Interval = TimeSpan.FromSeconds(0.15) };
+    private PlaylistDrag? _drag;
+    private PlaylistDrop? _drop;
+    private PlaylistScroll? _scroll;
+    private PlaylistRemoval? _removal;
+    private Track? _wanted;                     // 가운데로 데려올 곡. 목록이 감춰져 있으면 다시 보일 때까지 기다린다
+    private bool _wantedMoves;                  // 이미 보이는 곡이어도 가운데로 데려올지
+    private bool _jump = true;                  // 목록이 처음 채워지거나 감춰져 있던 동안 바뀐 것은 스크롤 없이 바로 보여준다
+    private bool _browsing;                     // 마우스가 재생목록 위에 있다. 곡을 고르는 중일 수 있다
+    private FrameworkElement? _hovered;         // 파일 정보를 보여줄(보여주고 있는) 줄
+
+    public PlaylistView()
+    {
+        InitializeComponent();
+        _infoTimer.Tick += (_, _) => ShowInfo();
+        _searchTimer.Tick += (_, _) => Search();
+        SizeChanged += (_, _) => DispatcherQueue.TryEnqueue(ChooseRows);
+        PointerEntered += (_, _) => _browsing = true;
+        PointerExited += (_, _) => _browsing = false;
+        PointerCanceled += (_, _) => _browsing = false;
+        // ListView가 먼저 처리한 입력도 받는다
+        TrackList.AddHandler(PointerPressedEvent, new PointerEventHandler((_, _) => TakeOver()), true);
+        TrackList.AddHandler(PointerWheelChangedEvent, new PointerEventHandler((_, _) => TakeOver()), true);
+
+        // 직접 넘기거나 누르면 저절로 스크롤되던 것은 멈춘다
+        void TakeOver() { HideInfo(); _scroll?.Stop(); }
+    }
+
+    public void Attach(Player player, MusicLibrary library, AppSettings settings, Theme theme)
+    {
+        _player = player;
+        _library = library;
+        _settings = settings;
+        TrackList.ItemsSource = player.Tracks;
+        player.TrackChanged += () =>
+        {
+            if (_browsing && !_jump) return;        // 고르고 있는 곡이 달아나지 않게 둔다
+            if (player.Current is { } track) BringToCenter(track);
+        };
+        player.TracksAdded += at => BringToCenter(player.Tracks[at], false);     // 보고 있는 자리에 넣었으면 목록이 움직이지 않게
+        RegisterPropertyChangedCallback(VisibilityProperty, (_, _) => DispatcherQueue.TryEnqueue(ScrollToWanted));
+        player.Tracks.CollectionChanged += (_, _) => { ShowHints(); RefreshFoundSoon(); };
+        ShowHints();
+        Languages.Changed += ShowLanguage;
+        theme.Changed += ShowAccent;
+        ShowAccent();
+
+        void ShowAccent() => ((SolidColorBrush)Resources["AccentBrush"]).Color = theme.Accent;
+    }
+
+    public void ClearSelection() => TrackList.SelectedItems.Clear();
+
+    public static double RowOpacity(bool current) => current ? 1 : 0.65;
+
+    private void ShowHints()
+    {
+        bool empty = _player.Tracks.Count == 0;
+        EmptyHint.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
+        NoMatchHint.Visibility = !empty && Searching && _found.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>목록에서 고른 곡을 재생한다. 고른 곡이 없으면 false.</summary>
+    public bool PlaySelected()
+    {
+        if (Visibility != Visibility.Visible) return false;
+        if ((TrackAt(FocusManager.GetFocusedElement(XamlRoot)) ?? TrackList.SelectedItem as Track) is not { } track) return false;
+        Play(track);
+        return true;
+    }
+
+    private void Play(Track track)
+    {
+        int i = _player.Tracks.IndexOf(track);
+        if (i >= 0) _player.Play(i);
+    }
+
+    // ------------------------------------------------------------ 찾기
+    // 보이는 목록만 추리고, 재생 순서는 원래 목록을 따른다
+
+    private bool Searching => _words.Length > 0;
+
+    private void SearchBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        _searchTimer.Stop();
+        _searchTimer.Start();
+    }
+
+    private void SearchBox_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        switch (e.Key)
+        {
+            case VirtualKey.Enter:      // 찾은 첫 곡을 재생한다
+                Search();
+                if (!Searching || _found.Count == 0) return;
+                Play(_found[0]);
+                LeaveSearchBox();
+                break;
+            case VirtualKey.Escape:
+                SearchBox.Text = "";
+                Search();
+                LeaveSearchBox();
+                break;
+            default: return;
+        }
+        e.Handled = true;
+    }
+
+    // 이어서 단축키를 쓸 수 있게 목록으로 옮긴다. 방금 바뀐 줄이 만들어져 있어야 옮겨진다
+    private void LeaveSearchBox()
+    {
+        TrackList.UpdateLayout();
+        TrackList.Focus(FocusState.Programmatic);
+    }
+
+    private void Search()
+    {
+        _searchTimer.Stop();
+        string[] words = Track.Searchable(SearchBox.Text).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        if (words.SequenceEqual(_words)) return;
+        HideInfo();
+        _scroll?.Stop();
+        _words = words;
+        _found = [.. _player.Tracks.Where(t => t.Matches(words))];
+        TrackList.ItemsSource = Searching ? _found : _player.Tracks;
+        ShowHints();
+        if (!Searching && _player.Current is { } track) { _jump = true; BringToCenter(track); }     // 다 찾았으면 지금 곡이 있는 곳으로 돌아간다
+    }
+
+    // 여러 곡을 넣거나 뺄 때는 한 곡씩 알려 오므로 한 번에 맞춘다
+    private void RefreshFoundSoon()
+    {
+        if (!Searching || _refreshing) return;
+        _refreshing = true;
+        DispatcherQueue.TryEnqueue(() => { _refreshing = false; RefreshFound(); });
+    }
+
+    // 고른 곡과 스크롤 위치가 남아 있게 달라진 줄만 고친다
+    private void RefreshFound()
+    {
+        if (!Searching) return;
+        List<Track> now = [.. _player.Tracks.Where(t => t.Matches(_words))];
+        var keep = now.ToHashSet();
+        for (int i = _found.Count - 1; i >= 0; i--)
+            if (!keep.Contains(_found[i])) _found.RemoveAt(i);
+        for (int i = 0; i < now.Count; i++)
+        {
+            if (i < _found.Count && _found[i] == now[i]) continue;
+            int at = _found.IndexOf(now[i]);
+            if (at < 0) _found.Insert(i, now[i]);
+            else _found.Move(at, i);
+        }
+        ShowHints();
+    }
+
+    // ------------------------------------------------------------ 줄 모양
+
+    // 폭에 맞는 줄 모양을 고른다. 보던 곡은 그대로 화면 가운데에 둔다
+    private void ChooseRows()
+    {
+        bool simple = ActualWidth < SimpleBelow;
+        if (simple == _simple || Visibility != Visibility.Visible) return;
+        _simple = simple;
+        BuildRows();
+    }
+
+    private void BuildRows()
+    {
+        HideInfo();
+        bool shown = Visibility == Visibility.Visible;
+        var middle = shown ? _scroll?.Middle : null;
+        TrackList.ItemTemplate = null;      // 같은 모양이어도 새로 만들게 한다
+        TrackList.ItemTemplate = (DataTemplate)Resources[_simple ? "SimpleRow" : "FullRow"];
+        if (middle is not null) _scroll!.Center(middle, false);
+    }
+
+    private void ShowLanguage()
+    {
+        Bindings.Update();
+        BuildRows();
+        RefreshFound();     // 아티스트가 없는 곡은 찾아지는 말이 달라진다
+    }
+
+    // ------------------------------------------------------------ 스크롤
+
+    // 곡을 넣고 바로 재생하는 것처럼 요청이 잇달아 오면 마지막 곡으로만 간다
+    private void BringToCenter(Track track, bool evenIfShown = true)
+    {
+        (_wanted, _wantedMoves) = (track, evenIfShown);
+        DispatcherQueue.TryEnqueue(ScrollToWanted);
+    }
+
+    private void ScrollToWanted()
+    {
+        if (_wanted is not { } track) return;
+        if (Visibility != Visibility.Visible || _scroll is null) { _jump = true; return; }
+        _wanted = null;
+        if (_drag is { Active: true } || _drop is { Active: true }) return;      // 끄는 중에는 잡은 줄이나 놓을 자리가 달아나지 않게 둔다
+        if (!_wantedMoves && !_jump && _scroll.Shows(track)) return;
+        _scroll.Center(track, _settings.SmoothScroll && !_jump);
+        _jump = false;
+    }
+
+    // ------------------------------------------------------------ 끌기
+
+    // 목록이 처음 화면에 나타나야 그 안의 스크롤 영역이 생긴다
+    private void TrackList_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (_drag is not null || TrackList.Find<ScrollViewer>() is not { } scroller || scroller.Find<ScrollContentPresenter>() is not { } content) return;
+        _scroll = new PlaylistScroll(TrackList, scroller);
+        _removal = new PlaylistRemoval(TrackList, scroller);
+        _ = new EdgeFade(scroller, content, FadedList);
+        var rows = new PlaylistRows(TrackList, scroller);
+        _drop = new PlaylistDrop(TrackList, scroller, rows, ListArea, DropLine, (TopZone, TopZoneOn), (BottomZone, BottomZoneOn));
+        _drag = new PlaylistDrag(TrackList, scroller, rows, DropLine, DragLabel, DragLabelText);
+        _drag.MoveRequested += MoveTracks;
+        _drag.ScrollingChanged += on => ProtectedCursor = on ? InputSystemCursor.Create(InputSystemCursorShape.SizeNorthSouth) : null;
+        ScrollToWanted();
+    }
+
+    private void Row_PointerPressed(object sender, PointerRoutedEventArgs e) => _drag?.Press(e);
+
+    // 줄을 누른 것은 ListView가 처리하므로 빈 곳을 눌렀을 때만 온다
+    private void TrackList_PointerPressed(object sender, PointerRoutedEventArgs e) => _drag?.Press(e);
+
+    private void MoveTracks(List<Track> tracks, int gap)
+    {
+        _library.Move(tracks, WholeGap(gap));
+        RefreshFound();
+        // 옮기면서 풀린 선택을 되살려 이어서 옮기거나 지울 수 있게 한다
+        TrackList.SelectedItems.Clear();
+        foreach (var track in tracks) TrackList.SelectedItems.Add(track);
+        TrackList.UpdateLayout();
+        (TrackList.ContainerFromItem(tracks[0]) as Control)?.Focus(FocusState.Pointer);
+    }
+
+    // 보이는 목록의 자리를 전체 목록의 자리로 바꾼다. 찾은 곡만 보이는 동안에는 그 자리에 보이는 곡을 기준으로 삼는다
+    private int WholeGap(int gap)
+    {
+        var rows = TrackList.Items;
+        return gap < rows.Count ? _player.Tracks.IndexOf((Track)rows[gap]) : _player.Tracks.IndexOf((Track)rows[^1]) + 1;
+    }
+
+    /// <summary>창 안에서 파일을 끄는 동안 놓을 자리를 보여준다. 놓으면 어떻게 되는지를 돌려준다.</summary>
+    public string DragFiles(DragEventArgs e)
+    {
+        if (Visibility != Visibility.Visible || _drop is null || _player.Tracks.Count == 0) return Strings.AddToPlaylist;
+        if (!_drop.Active)
+        {
+            HideInfo();
+            _scroll?.Stop();
+        }
+        _drop.Over(e);
+        return _drop.At switch { DropSpot.Top => Strings.InsertTop, DropSpot.Bottom => Strings.InsertBottom, _ => Strings.InsertHere };
+    }
+
+    /// <summary>파일을 놓았거나 창 밖으로 나갔다. 놓은 자리의 다음 곡을 돌려준다. 맨 끝이면 null.</summary>
+    public Track? EndFileDrag()
+    {
+        if (_drop is not { Active: true }) return null;
+        _drop.End();
+        int at = _drop.At switch { DropSpot.Top => 0, DropSpot.Bottom => _player.Tracks.Count, _ => WholeGap(_drop.Gap) };
+        return at < _player.Tracks.Count ? _player.Tracks[at] : null;
+    }
+
+    // ------------------------------------------------------------ 파일 정보
+
+    private void Row_PointerMoved(object sender, PointerRoutedEventArgs e)
+    {
+        if (ReferenceEquals(_hovered, sender) || e.Pointer.IsInContact) return;     // 버튼을 누른 채 끌거나 넘기는 동안에는 띄우지 않는다
+        HideInfo();
+        _hovered = (FrameworkElement)sender;
+        _infoTimer.Start();
+    }
+
+    private async void ShowInfo()
+    {
+        _infoTimer.Stop();
+        if (_hovered is not { DataContext: Track track } row) return;
+        var info = await Task.Run(() => TrackInfo.Read(track.FilePath));
+        if (_hovered != row || row.DataContext != track) return;        // 읽는 사이 다른 곳으로 옮김
+        _info.Content = InfoContent(track, info);
+        ToolTipService.SetToolTip(row, _info);      // 줄에 붙이지 않고 열면 앱이 죽는다
+        _info.IsOpen = true;
+    }
+
+    private void HideInfo()
+    {
+        _infoTimer.Stop();
+        _info.IsOpen = false;
+        if (_hovered is not null) ToolTipService.SetToolTip(_hovered, null);       // 남겨 두면 다음에는 바로 떠 버린다
+        _hovered = null;
+    }
+
+    private static StackPanel InfoContent(Track track, TrackInfo? info)
+    {
+        var panel = new StackPanel { Spacing = 4 };
+        panel.Children.Add(new TextBlock { Text = Path.GetFileName(track.FilePath), FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 4) });
+        if (info is null)
+        {
+            panel.Children.Add(new TextBlock { Text = Strings.CannotRead });
+            return panel;
+        }
+        foreach (var (name, value) in new[]
+        {
+            (Strings.Format, info.Format), (Strings.Length, track.DurationText), (Strings.Quality, info.Quality), (Strings.Bitrate, info.Bitrate), (Strings.Size, info.Size),
+        })
+        {
+            var line = new StackPanel { Orientation = Orientation.Horizontal };
+            line.Children.Add(new TextBlock { Text = name, Width = 88, Opacity = 0.7 });
+            line.Children.Add(new TextBlock { Text = value });
+            panel.Children.Add(line);
+        }
+        return panel;
+    }
+
+    // ------------------------------------------------------------ 삭제
+
+    private List<Track> Selected => TrackList.SelectedItems.Cast<Track>().ToList();
+
+    // 이어서 지울 수 있게 빠진 자리의 다음 곡을 고른다
+    private void RemoveSelected()
+    {
+        var tracks = Selected;
+        if (tracks.Count == 0 || _removal is null) return;
+        int at = tracks.Min(t => TrackList.Items.IndexOf(t));
+        _removal.Remove(tracks, gone =>
+        {
+            Take(gone);
+            if (TrackList.SelectedItem is not { } next) return;
+            TrackList.ScrollIntoView(next);
+            TrackList.UpdateLayout();
+            (TrackList.ContainerFromItem(next) as Control)?.Focus(FocusState.Programmatic);
+        });
+        // 줄이 흐려지는 동안 Del을 또 눌러도 다음 곡이 지워지게 미리 고른다
+        var staying = TrackList.Items.Cast<Track>().Select((track, i) => (track, i)).Where(row => !_removal.IsLeaving(row.track)).ToList();
+        TrackList.SelectedItem = (staying.Find(row => row.i >= at).track ?? staying.LastOrDefault().track);
+    }
+
+    private void RemoveRow_Click(object sender, RoutedEventArgs e)
+    {
+        var button = (Button)sender;
+        if (button.DataContext is not Track track) return;
+        _removal?.Remove([track], gone =>
+        {
+            ShowRemoveButton(button.Parent, false);     // 이 줄은 다른 곡에 다시 쓰인다
+            Take(gone);
+        });
+    }
+
+    private void Take(List<Track> tracks)
+    {
+        _library.Remove(tracks);
+        RefreshFound();
+    }
+
+    // 연달아 지울 때 재생으로 이어지지 않게 막는다
+    private void RemoveRow_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e) => e.Handled = true;
+
+    private void Row_PointerEntered(object sender, PointerRoutedEventArgs e) => ShowRemoveButton(sender, true);
+    private void Row_PointerExited(object sender, PointerRoutedEventArgs e)
+    {
+        ShowRemoveButton(sender, false);
+        HideInfo();
+    }
+
+    // 삭제 버튼 위에서는 버튼 설명만 보이게 한다
+    private void RemoveRow_PointerEntered(object sender, PointerRoutedEventArgs e) => HideInfo();
+    private void RemoveRow_PointerMoved(object sender, PointerRoutedEventArgs e) => e.Handled = true;
+
+    // 시간과 같은 자리를 쓴다. 간소한 줄에는 시간이 없다
+    private static void ShowRemoveButton(object row, bool show)
+    {
+        var parts = ((Grid)row).Children;
+        parts.OfType<Button>().First().Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        if (parts.OfType<TextBlock>().FirstOrDefault() is { } time) time.Opacity = show ? 0 : 1;
+    }
+
+    // ------------------------------------------------------------ 입력
+
+    private void TrackList_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
+    {
+        if (TrackAt(e.OriginalSource) is { } track) Play(track);
+    }
+
+    // ListView가 Enter를 먼저 가져가므로 그 전에 받는다
+    private void TrackList_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        _scroll?.Stop();
+        switch (e.Key)
+        {
+            case VirtualKey.Escape when _drag is { Active: true }: _drag.Cancel(); break;
+            case var _ when _drag is { Active: true }: break;       // 끄는 중에는 목록을 바꾸지 않는다
+            case VirtualKey.Delete: RemoveSelected(); break;
+            case VirtualKey.Enter when TrackAt(e.OriginalSource) is { } track: Play(track); break;
+            default: return;
+        }
+        e.Handled = true;
+    }
+
+    private void TrackList_ContextRequested(UIElement sender, ContextRequestedEventArgs e)
+    {
+        if (_drag is { RightScrolled: true } && e.TryGetPosition(TrackList, out _)) { e.Handled = true; return; }     // 목록을 넘기고 놓은 것. 키보드로 열 때는 위치가 없다
+        if (TrackAt(e.OriginalSource) is not { } track) return;
+        e.Handled = true;
+        HideInfo();
+        // 고르지 않은 곡에서 열면 그 곡만 고른다
+        if (!TrackList.SelectedItems.Contains(track)) TrackList.SelectedItem = track;
+        int count = TrackList.SelectedItems.Count;
+
+        var play = new MenuFlyoutItem { Text = Strings.Play, Icon = new FontIcon { Glyph = "\uE768" } };
+        play.Click += (_, _) => Play(track);
+        var remove = new MenuFlyoutItem
+        {
+            Text = count > 1 ? Strings.RemoveSongs(count) : Strings.RemoveFromList,
+            Icon = new FontIcon { Glyph = "\uE74D" },
+            KeyboardAcceleratorTextOverride = "Del",
+        };
+        remove.Click += (_, _) => RemoveSelected();
+        var menu = new MenuFlyout { Items = { play, remove } };
+        if (e.TryGetPosition(TrackList, out var at)) menu.ShowAt(TrackList, at);
+        else menu.ShowAt((FrameworkElement)e.OriginalSource);
+    }
+
+    private Track? TrackAt(object? source) =>
+        source is ListViewItem item ? TrackList.ItemFromContainer(item) as Track : (source as FrameworkElement)?.DataContext as Track;
+}

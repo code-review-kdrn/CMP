@@ -1,0 +1,23 @@
+# 빌드 결과. 설치 파일은 저장소 대신 릴리스에 올린다
+/artifacts/
+bin/
+obj/
+
+# 개발 도구가 PC마다 만드는 파일
+.vs/
+.vscode/
+.idea/
+.claude/
+*.user
+__pycache__/
+
+# 다른 버전 관리
+.svn/
+
+# README와 소개 페이지에서 쓰지 않는 큰 영상
+/docs/showcase/media/demo.mp4
+/docs/showcase/media/demo-no-captions.mp4
+
+# 윈도우
+Thumbs.db
+desktop.ini

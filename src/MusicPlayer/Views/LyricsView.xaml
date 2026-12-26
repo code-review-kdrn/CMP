@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="MusicPlayer.Views.LyricsView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:text="using:MusicPlayer.Localization">
+
+    <!-- 글자가 없는 자리에서도 휠과 오른쪽 버튼 끌기가 되게 투명한 바탕을 깐다 -->
+    <Grid Background="Transparent">
+        <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" SizeChanged="Scroller_SizeChanged" AutomationProperties.Name="{x:Bind text:Strings.Lyrics}">
+            <TextBlock x:Name="LyricsText" Margin="0,8,20,8" TextWrapping="Wrap" TextAlignment="Left" VerticalAlignment="Center" Foreground="{StaticResource TextStrong}" />
+        </ScrollViewer>
+        <!-- 위아래 끝을 흐리게 한 가사가 여기에 그려진다 (EdgeFade) -->
+        <Border x:Name="Faded" IsHitTestVisible="False" />
+    </Grid>
+</UserControl>

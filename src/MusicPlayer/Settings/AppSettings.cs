@@ -1,0 +1,119 @@
+using System.ComponentModel;
+using System.Runtime.CompilerServices;
+using System.Text.Json;
+using MusicPlayer.Playback;
+using Windows.System;
+
+namespace MusicPlayer.Settings;
+
+/// <summary>창 크기와 위치(픽셀). 최대화했으면 되돌렸을 때의 값.</summary>
+/// <param name="FullWidth">납작한 창에서 돌아갈 큰 창의 크기. 0이면 기본 크기.</param>
+public sealed record WindowPlacement(int X, int Y, int Width, int Height, bool Maximized, int FullWidth, int FullHeight);
+
+/// <summary>
+/// 저장되는 사용자 설정 전부. 값이 바뀌면 PropertyChanged로 알리므로 쓰는 쪽은 그것만 듣고 반영한다.
+/// 새 설정은 여기에 기본값과 함께 속성을 추가하고, 설정 창에 보일 것이면 <see cref="SettingsCatalog"/>에 한 줄 더한다.
+/// 속성 이름이 곧 파일에 저장되는 이름이다.
+/// </summary>
+public sealed class AppSettings : INotifyPropertyChanged
+{
+    /// <summary><see cref="Localization.Languages"/>의 Id.</summary>
+    public int Language { get; set => Set(ref field, value); } = Localization.Languages.System;
+
+    // 유리. 비율은 0~100
+    public double Transparency { get; set => Set(ref field, value); } = 30;
+    public double TintStrength { get; set => Set(ref field, value); } = 47;
+    public double Dim { get; set => Set(ref field, value); } = 30;
+    /// <summary>true면 뒤 화면을 흐리게, false면 그대로 비춘다.</summary>
+    public bool Blur { get; set => Set(ref field, value); } = true;
+    public double Rim { get; set => Set(ref field, value); } = 66;
+    /// <summary><see cref="Appearance.GlassTones"/>의 Id.</summary>
+    public int Tone { get; set => Set(ref field, value); } = Appearance.GlassTones.Art;
+
+    // 스펙트럼
+    /// <summary><see cref="Appearance.SpectrumPalettes"/>의 Id.</summary>
+    public int SpectrumTone { get; set => Set(ref field, value); } = Appearance.SpectrumPalettes.Art;
+
+    // 재생목록
+    /// <summary>바뀐 곡을 가운데로 데려올 때 스크롤되는 모습을 보여준다. false면 바로 옮긴다.</summary>
+    public bool SmoothScroll { get; set => Set(ref field, value); } = true;
+
+    // 창
+    public bool AlwaysOnTop { get; set => Set(ref field, value); }
+    /// <summary>마지막 창 크기와 위치. 한 번도 저장한 적이 없으면 null.</summary>
+    public WindowPlacement? Window { get; set => Set(ref field, value); }
+    public bool ShowList { get; set => Set(ref field, value); } = true;
+    /// <summary>재생 화면과 재생목록이 나눠 쓰는 폭에서 재생목록의 몫. 0~100.</summary>
+    public double ListShare { get; set => Set(ref field, value); } = 41;
+
+    /// <summary>가사가 있는 곡이면 앨범아트 옆에 가사를 보여준다.</summary>
+    public bool ShowLyrics { get; set => Set(ref field, value); }
+    /// <summary>곡이 흐르는 만큼 가사를 저절로 넘긴다.</summary>
+    public bool AutoScrollLyrics { get; set => Set(ref field, value); }
+    /// <summary><see cref="Appearance.LyricsSizes"/>의 Id.</summary>
+    public int LyricsSize { get; set => Set(ref field, value); } = Appearance.LyricsSizes.Normal;
+
+    // 재생
+    /// <summary>0~100.</summary>
+    public double Volume { get; set => Set(ref field, value); } = 100;
+    /// <summary>음소거를 풀 때 돌아갈 음량.</summary>
+    public double UnmutedVolume { get; set => Set(ref field, value); } = 100;
+    /// <summary>재생하거나 일시정지할 때, 이전·다음 곡으로 넘길 때 소리를 서서히 키우고 줄인다.</summary>
+    public bool Fade { get; set => Set(ref field, value); } = true;
+    public bool Shuffle { get; set => Set(ref field, value); }
+    /// <summary>진행 막대 밑에 지난 시간 대신 남은 시간을 보여준다.</summary>
+    public bool ShowRemaining { get; set => Set(ref field, value); }
+    public RepeatMode Repeat { get; set => Set(ref field, value); }
+    /// <summary>재생목록에 넣은 음악 파일.</summary>
+    public List<string> Files { get; set => Set(ref field, value); } = [];
+    /// <summary>마지막으로 재생 화면에 있던 곡.</summary>
+    public string? CurrentFile { get; set => Set(ref field, value); }
+
+    // 단축키. 무엇을 하는지는 MainWindow의 단축키 표에서 정한다.
+    public Shortcut KeyPlayPause { get; set => Set(ref field, value); } = new(VirtualKey.Space);
+    public Shortcut KeyPlaySelected { get; set => Set(ref field, value); } = new(VirtualKey.Enter);
+    public Shortcut KeyNext { get; set => Set(ref field, value); } = new(VirtualKey.Right);
+    public Shortcut KeyPrevious { get; set => Set(ref field, value); } = new(VirtualKey.Left);
+    public Shortcut KeyForward { get; set => Set(ref field, value); } = new((VirtualKey)190);     // .
+    public Shortcut KeyBack { get; set => Set(ref field, value); } = new((VirtualKey)188);        // ,
+    public Shortcut KeyVolumeUp { get; set => Set(ref field, value); } = new(VirtualKey.Up);
+    public Shortcut KeyVolumeDown { get; set => Set(ref field, value); } = new(VirtualKey.Down);
+    public Shortcut KeyMute { get; set => Set(ref field, value); } = new(VirtualKey.M);
+    public Shortcut KeyOrderNormal { get; set => Set(ref field, value); } = new(VirtualKey.D);
+    public Shortcut KeyOrderShuffle { get; set => Set(ref field, value); } = new(VirtualKey.S);
+    public Shortcut KeyRepeat { get; set => Set(ref field, value); } = new(VirtualKey.R);
+    public Shortcut KeyLyrics { get; set => Set(ref field, value); } = new(VirtualKey.L);
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    private void Set<T>(ref T field, T value, [CallerMemberName] string name = "")
+    {
+        if (EqualityComparer<T>.Default.Equals(field, value)) return;
+        field = value;
+        PropertyChanged?.Invoke(this, new(name));
+    }
+
+    // ------------------------------------------------------------ 파일
+
+    private static string FilePath => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MusicPlayerPC", "settings.json");
+
+    public static AppSettings Load()
+    {
+        try { return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath)) ?? new(); }
+        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { return new(); }
+    }
+
+    public void Save()
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+            // 쓰는 도중에 꺼져도 설정과 재생목록을 잃지 않게, 다 쓴 다음 바꿔치기한다
+            string temp = FilePath + ".tmp";
+            File.WriteAllText(temp, JsonSerializer.Serialize(this));
+            File.Move(temp, FilePath, true);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
+}

@@ -1,0 +1,468 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- 앱에 담은 글꼴. 컨트롤은 이 이름의 글꼴을 저절로 쓴다. 창 바로 밑의 글자는 물려받을 곳이 없어 직접 지정해야 한다.
+         한자처럼 이 글꼴에 없는 글자는 윈도우 글꼴로 나온다 -->
+    <FontFamily x:Key="ContentControlThemeFontFamily">ms-appx:///Assets/Fonts/PretendardVariable.ttf#Pretendard Variable</FontFamily>
+
+    <SolidColorBrush x:Key="TextStrong" Color="#FFFFFFFF" />
+    <SolidColorBrush x:Key="TextSoft" Color="#C8FFFFFF" />
+    <SolidColorBrush x:Key="OnDot" Color="#FFB2F54A" />
+    <SolidColorBrush x:Key="OffDot" Color="#29FFFFFF" />
+
+    <!-- 슬라이더 색 -->
+    <SolidColorBrush x:Key="SliderTrackFill" Color="#50FFFFFF" />
+    <SolidColorBrush x:Key="SliderTrackFillPointerOver" Color="#60FFFFFF" />
+    <SolidColorBrush x:Key="SliderTrackFillPressed" Color="#60FFFFFF" />
+    <SolidColorBrush x:Key="SliderTrackValueFill" Color="#F0FFFFFF" />
+    <SolidColorBrush x:Key="SliderTrackValueFillPointerOver" Color="#FFFFFFFF" />
+    <SolidColorBrush x:Key="SliderTrackValueFillPressed" Color="#FFFFFFFF" />
+    <SolidColorBrush x:Key="SliderThumbBackground" Color="#FFFFFFFF" />
+    <SolidColorBrush x:Key="SliderThumbBackgroundPointerOver" Color="#FFFFFFFF" />
+    <SolidColorBrush x:Key="SliderThumbBackgroundPressed" Color="#FFDCE7FF" />
+    <SolidColorBrush x:Key="SliderOuterThumbBackground" Color="#30A9C4FF" />
+
+    <!-- 슬라이더 손잡이 -->
+    <Style x:Key="SliderThumb" TargetType="Thumb">
+        <Setter Property="Background" Value="{StaticResource SliderThumbBackground}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Thumb">
+                    <Grid>
+                        <Ellipse Margin="-2" Fill="{StaticResource SliderOuterThumbBackground}" />
+                        <Ellipse Width="12" Height="12" Fill="{TemplateBinding Background}" RenderTransformOrigin="0.5,0.5">
+                            <Ellipse.RenderTransform><ScaleTransform x:Name="Scale" ScaleX="0.86" ScaleY="0.86" /></Ellipse.RenderTransform>
+                        </Ellipse>
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal">
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleX" To="0.86" Duration="0:0:0.15" />
+                                        <DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleY" To="0.86" Duration="0:0:0.15" />
+                                    </Storyboard>
+                                </VisualState>
+                                <VisualState x:Name="PointerOver">
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleX" To="1.16" Duration="0:0:0.15" />
+                                        <DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleY" To="1.16" Duration="0:0:0.15" />
+                                    </Storyboard>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleX" To="0.72" Duration="0:0:0.15" />
+                                        <DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleY" To="0.72" Duration="0:0:0.15" />
+                                    </Storyboard>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 슬라이더: 0%와 100%에서 손잡이 가운데가 막대의 양 끝에 온다.
+         손잡이 폭(18)의 절반만큼 막대를 안쪽으로 들였으므로, 막대를 자리 끝까지 채우려면 Margin을 -9로 준다 -->
+    <Style TargetType="Slider" BasedOn="{StaticResource DefaultSliderStyle}">
+        <Setter Property="FocusVisualMargin" Value="0" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Slider">
+                    <Grid x:Name="SliderContainer" Background="Transparent">
+                        <Grid x:Name="HorizontalTemplate" MinHeight="32">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Rectangle x:Name="HorizontalTrackRect" Grid.ColumnSpan="3" Height="4" RadiusX="2" RadiusY="2" Margin="9,0" Fill="{TemplateBinding Background}" />
+                            <!-- 폭은 Slider가 정한다. 손잡이 가운데까지 채운다 -->
+                            <Rectangle x:Name="HorizontalDecreaseRect" Height="4" RadiusX="2" RadiusY="2" Margin="9,0,-9,0" Fill="{TemplateBinding Foreground}" />
+                            <Thumb x:Name="HorizontalThumb" Grid.Column="1" Width="18" Height="18" Style="{StaticResource SliderThumb}" DataContext="{TemplateBinding Value}" AutomationProperties.AccessibilityView="Raw" />
+                        </Grid>
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="PointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="HorizontalTrackRect.Fill" Value="{StaticResource SliderTrackFillPointerOver}" />
+                                        <Setter Target="HorizontalDecreaseRect.Fill" Value="{StaticResource SliderTrackValueFillPointerOver}" />
+                                        <Setter Target="HorizontalThumb.Background" Value="{StaticResource SliderThumbBackgroundPointerOver}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="HorizontalTrackRect.Fill" Value="{StaticResource SliderTrackFillPressed}" />
+                                        <Setter Target="HorizontalDecreaseRect.Fill" Value="{StaticResource SliderTrackValueFillPressed}" />
+                                        <Setter Target="HorizontalThumb.Background" Value="{StaticResource SliderThumbBackgroundPressed}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Disabled">
+                                    <VisualState.Setters><Setter Target="SliderContainer.Opacity" Value="0.4" /></VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 재생 위치 슬라이더: 지나온 쪽은 옅게, 지금 위치로 갈수록 밝아진다. 손잡이는 마우스를 올렸을 때만 보인다 -->
+    <Style x:Key="SeekSlider" TargetType="Slider" BasedOn="{StaticResource DefaultSliderStyle}">
+        <Setter Property="FocusVisualMargin" Value="0" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Slider">
+                    <Grid x:Name="SliderContainer" Background="Transparent">
+                        <Grid x:Name="HorizontalTemplate" MinHeight="32">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Rectangle x:Name="HorizontalTrackRect" Grid.ColumnSpan="3" Height="4" RadiusX="2" RadiusY="2" Margin="9,0" Fill="#38FFFFFF" />
+                            <Rectangle x:Name="HorizontalDecreaseRect" Height="4" RadiusX="2" RadiusY="2" Margin="9,0,-9,0">
+                                <Rectangle.Fill>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                        <GradientStop Color="#18FFFFFF" Offset="0" />
+                                        <GradientStop Color="#80FFFFFF" Offset="0.6" />
+                                        <GradientStop Color="#FFFFFFFF" Offset="1" />
+                                    </LinearGradientBrush>
+                                </Rectangle.Fill>
+                            </Rectangle>
+                            <Thumb x:Name="HorizontalThumb" Grid.Column="1" Width="18" Height="18" Opacity="0" Style="{StaticResource SliderThumb}" DataContext="{TemplateBinding Value}" AutomationProperties.AccessibilityView="Raw">
+                                <Thumb.OpacityTransition><ScalarTransition Duration="0:0:0.15" /></Thumb.OpacityTransition>
+                            </Thumb>
+                        </Grid>
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <!-- 상태가 풀려도 손잡이의 Opacity는 저절로 0으로 돌아오지 않으므로 직접 되돌린다 -->
+                                <VisualState x:Name="Normal">
+                                    <VisualState.Setters><Setter Target="HorizontalThumb.Opacity" Value="0" /></VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="PointerOver">
+                                    <VisualState.Setters><Setter Target="HorizontalThumb.Opacity" Value="1" /></VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <VisualState.Setters><Setter Target="HorizontalThumb.Opacity" Value="1" /></VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Disabled">
+                                    <VisualState.Setters>
+                                        <Setter Target="SliderContainer.Opacity" Value="0.4" />
+                                        <Setter Target="HorizontalThumb.Opacity" Value="0" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 세로 스크롤바: 평소에는 가는 막대이고, 마우스를 올리거나 잡고 끄는 동안 굵어진다. 잡는 자리는 늘 넓다 (가로 스크롤은 쓰지 않는다) -->
+    <Style TargetType="ScrollBar" BasedOn="{StaticResource DefaultScrollBarStyle}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ScrollBar">
+                    <Grid x:Name="Root">
+                        <Grid.Resources>
+                            <ControlTemplate x:Key="EmptyButton" TargetType="RepeatButton">
+                                <Grid Background="Transparent" />
+                            </ControlTemplate>
+                            <ControlTemplate x:Key="EmptyThumb" TargetType="Thumb">
+                                <Grid Background="Transparent" />
+                            </ControlTemplate>
+                        </Grid.Resources>
+                        <Grid x:Name="VerticalRoot" Width="12" Opacity="0">
+                            <Grid.OpacityTransition><ScalarTransition Duration="0:0:0.1" /></Grid.OpacityTransition>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+                            <RepeatButton x:Name="VerticalLargeDecrease" Height="0" Interval="50" IsTabStop="False" AllowFocusOnInteraction="False" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Template="{StaticResource EmptyButton}" />
+                            <Thumb x:Name="VerticalThumb" Grid.Row="1" MinHeight="30" Template="{StaticResource EmptyThumb}" AutomationProperties.AccessibilityView="Raw" />
+                            <!-- 눈에 보이는 막대. 같은 줄에 있는 손잡이를 따라 움직인다 -->
+                            <Rectangle x:Name="Bar" Grid.Row="1" Width="2" Margin="2,3,0,3" HorizontalAlignment="Center" RadiusX="1" RadiusY="1" Fill="#8BFFFFFF" IsHitTestVisible="False" />
+                            <RepeatButton x:Name="VerticalLargeIncrease" Grid.Row="2" Interval="50" IsTabStop="False" AllowFocusOnInteraction="False" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Template="{StaticResource EmptyButton}" />
+                        </Grid>
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="ScrollingIndicatorStates">
+                                <!-- 상태가 풀려도 Opacity는 저절로 0으로 돌아오지 않으므로 직접 되돌린다 -->
+                                <VisualState x:Name="NoIndicator">
+                                    <VisualState.Setters><Setter Target="VerticalRoot.Opacity" Value="0" /></VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="TouchIndicator">
+                                    <VisualState.Setters><Setter Target="VerticalRoot.Opacity" Value="1" /></VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="MouseIndicator">
+                                    <VisualState.Setters><Setter Target="VerticalRoot.Opacity" Value="1" /></VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                            <VisualStateGroup x:Name="ConsciousStates">
+                                <VisualState x:Name="Collapsed">
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="Bar" Storyboard.TargetProperty="Width" To="2" Duration="0:0:0.1" EnableDependentAnimation="True" />
+                                        <DoubleAnimation Storyboard.TargetName="Bar" Storyboard.TargetProperty="RadiusX" To="1" Duration="0:0:0.1" EnableDependentAnimation="True" />
+                                        <DoubleAnimation Storyboard.TargetName="Bar" Storyboard.TargetProperty="RadiusY" To="1" Duration="0:0:0.1" EnableDependentAnimation="True" />
+                                    </Storyboard>
+                                </VisualState>
+                                <VisualState x:Name="Expanded">
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="Bar" Storyboard.TargetProperty="Width" To="8" Duration="0:0:0.1" EnableDependentAnimation="True" />
+                                        <DoubleAnimation Storyboard.TargetName="Bar" Storyboard.TargetProperty="RadiusX" To="4" Duration="0:0:0.1" EnableDependentAnimation="True" />
+                                        <DoubleAnimation Storyboard.TargetName="Bar" Storyboard.TargetProperty="RadiusY" To="4" Duration="0:0:0.1" EnableDependentAnimation="True" />
+                                    </Storyboard>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 켬/끔 스위치의 켜짐 색 -->
+    <SolidColorBrush x:Key="ToggleSwitchFillOn" Color="#FFB4CBFF" />
+    <SolidColorBrush x:Key="ToggleSwitchFillOnPointerOver" Color="#FFC6D7FF" />
+    <SolidColorBrush x:Key="ToggleSwitchFillOnPressed" Color="#FFA0BBF5" />
+    <SolidColorBrush x:Key="ToggleSwitchStrokeOn" Color="#FFB4CBFF" />
+    <SolidColorBrush x:Key="ToggleSwitchStrokeOnPointerOver" Color="#FFC6D7FF" />
+    <SolidColorBrush x:Key="ToggleSwitchStrokeOnPressed" Color="#FFA0BBF5" />
+
+    <!-- 목록 항목 색 -->
+    <SolidColorBrush x:Key="ListViewItemBackgroundPointerOver" Color="#1CFFFFFF" />
+    <SolidColorBrush x:Key="ListViewItemBackgroundPressed" Color="#28FFFFFF" />
+    <SolidColorBrush x:Key="ListViewItemBackgroundSelected" Color="#30FFFFFF" />
+    <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPointerOver" Color="#3CFFFFFF" />
+    <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPressed" Color="#46FFFFFF" />
+    <SolidColorBrush x:Key="ListViewItemSelectionIndicatorBrush" Color="#FFB4CBFF" />
+    <SolidColorBrush x:Key="ListViewItemSelectionIndicatorPointerOverBrush" Color="#FFB4CBFF" />
+    <SolidColorBrush x:Key="ListViewItemSelectionIndicatorPressedBrush" Color="#FFB4CBFF" />
+
+    <!-- 유리 모서리의 빛 반사 -->
+    <LinearGradientBrush x:Key="RimBrush" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#F0FFFFFF" Offset="0" />
+        <GradientStop Color="#50DCE8FF" Offset="0.22" />
+        <GradientStop Color="#90FFE0CC" Offset="0.45" />
+        <GradientStop Color="#30FFFFFF" Offset="0.65" />
+        <GradientStop Color="#80B4CBFF" Offset="0.85" />
+        <GradientStop Color="#F0FFFFFF" Offset="1" />
+    </LinearGradientBrush>
+
+    <!-- 재생 조작 버튼: 배경 없이 아이콘만. 올리면 밝아지고 살짝 커지고, 누르면 쑥 들어갔다가 놓을 때 튀어나온다 -->
+    <Style x:Key="PlayControl" TargetType="Button">
+        <Setter Property="Width" Value="40" />
+        <Setter Property="Height" Value="40" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="FontSize" Value="19" />
+        <Setter Property="FontFamily" Value="{ThemeResource SymbolThemeFontFamily}" />
+        <Setter Property="Foreground" Value="{StaticResource TextStrong}" />
+        <Setter Property="UseSystemFocusVisuals" Value="True" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid Background="Transparent" CornerRadius="{TemplateBinding CornerRadius}" RenderTransformOrigin="0.5,0.5">
+                        <Grid.RenderTransform><ScaleTransform x:Name="Scale" /></Grid.RenderTransform>
+                        <ContentPresenter x:Name="Icon" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.85" />
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal">
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.3">
+                                            <DoubleAnimation.EasingFunction><BackEase EasingMode="EaseOut" Amplitude="0.8" /></DoubleAnimation.EasingFunction>
+                                        </DoubleAnimation>
+                                        <DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.3">
+                                            <DoubleAnimation.EasingFunction><BackEase EasingMode="EaseOut" Amplitude="0.8" /></DoubleAnimation.EasingFunction>
+                                        </DoubleAnimation>
+                                    </Storyboard>
+                                </VisualState>
+                                <VisualState x:Name="PointerOver">
+                                    <VisualState.Setters><Setter Target="Icon.Opacity" Value="1" /></VisualState.Setters>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleX" To="1.1" Duration="0:0:0.3">
+                                            <DoubleAnimation.EasingFunction><BackEase EasingMode="EaseOut" Amplitude="0.8" /></DoubleAnimation.EasingFunction>
+                                        </DoubleAnimation>
+                                        <DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleY" To="1.1" Duration="0:0:0.3">
+                                            <DoubleAnimation.EasingFunction><BackEase EasingMode="EaseOut" Amplitude="0.8" /></DoubleAnimation.EasingFunction>
+                                        </DoubleAnimation>
+                                    </Storyboard>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <VisualState.Setters><Setter Target="Icon.Opacity" Value="1" /></VisualState.Setters>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleX" To="0.78" Duration="0:0:0.08">
+                                            <DoubleAnimation.EasingFunction><QuadraticEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                                        </DoubleAnimation>
+                                        <DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleY" To="0.78" Duration="0:0:0.08">
+                                            <DoubleAnimation.EasingFunction><QuadraticEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                                        </DoubleAnimation>
+                                    </Storyboard>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 배경 없는 아이콘 버튼 -->
+    <Style x:Key="IconButton" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+        <Setter Property="Width" Value="36" />
+        <Setter Property="Height" Value="36" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="FontSize" Value="17" />
+        <Setter Property="FontFamily" Value="{ThemeResource SymbolThemeFontFamily}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="CornerRadius" Value="18" />
+    </Style>
+
+    <!-- 글자만 있는 버튼. 올리면 밝아진다 -->
+    <Style x:Key="TextButton" TargetType="Button">
+        <Setter Property="Foreground" Value="{StaticResource TextStrong}" />
+        <Setter Property="UseSystemFocusVisuals" Value="True" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid Background="Transparent" Padding="{TemplateBinding Padding}" CornerRadius="{TemplateBinding CornerRadius}">
+                        <ContentPresenter x:Name="Text" Opacity="0.78" />
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="PointerOver">
+                                    <VisualState.Setters><Setter Target="Text.Opacity" Value="1" /></VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <VisualState.Setters><Setter Target="Text.Opacity" Value="0.6" /></VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 켜짐/꺼짐 아이콘: 켜지면 아래에 연두색 점 -->
+    <Style x:Key="IconToggle" TargetType="ToggleButton">
+        <Setter Property="Width" Value="36" />
+        <Setter Property="Height" Value="36" />
+        <Setter Property="FontSize" Value="17" />
+        <Setter Property="FontFamily" Value="{ThemeResource SymbolThemeFontFamily}" />
+        <Setter Property="Foreground" Value="{StaticResource TextStrong}" />
+        <Setter Property="UseSystemFocusVisuals" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleButton">
+                    <Grid>
+                        <Ellipse x:Name="Hover" Fill="White" Opacity="0" />
+                        <ContentPresenter x:Name="Icon" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.8" />
+                        <Ellipse x:Name="Dot" Width="4" Height="4" Margin="0,0,0,3" HorizontalAlignment="Center" VerticalAlignment="Bottom" Fill="{StaticResource OnDot}" Opacity="0" />
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="PointerOver">
+                                    <VisualState.Setters><Setter Target="Hover.Opacity" Value="0.12" /></VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <VisualState.Setters><Setter Target="Hover.Opacity" Value="0.2" /></VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Checked">
+                                    <VisualState.Setters>
+                                        <Setter Target="Dot.Opacity" Value="1" />
+                                        <Setter Target="Icon.Opacity" Value="1" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="CheckedPointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="Dot.Opacity" Value="1" />
+                                        <Setter Target="Hover.Opacity" Value="0.12" />
+                                        <Setter Target="Icon.Opacity" Value="1" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="CheckedPressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="Dot.Opacity" Value="1" />
+                                        <Setter Target="Hover.Opacity" Value="0.2" />
+                                        <Setter Target="Icon.Opacity" Value="1" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Disabled">
+                                    <VisualState.Setters><Setter Target="Icon.Opacity" Value="0.3" /></VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="CheckedDisabled">
+                                    <VisualState.Setters>
+                                        <Setter Target="Dot.Opacity" Value="0.4" />
+                                        <Setter Target="Icon.Opacity" Value="0.4" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 켜짐/꺼짐 글자: 오른쪽 점이 켜지면 연두색, 꺼지면 음량 옆의 꺼진 등과 같은 옅은 색 -->
+    <Style x:Key="TextToggle" TargetType="ToggleButton">
+        <Setter Property="Foreground" Value="{StaticResource TextStrong}" />
+        <Setter Property="UseSystemFocusVisuals" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleButton">
+                    <Grid Background="Transparent">
+                        <Rectangle x:Name="Hover" RadiusX="14" RadiusY="14" Fill="White" Opacity="0" />
+                        <StackPanel Orientation="Horizontal" Margin="{TemplateBinding Padding}" Spacing="7" VerticalAlignment="Center">
+                            <ContentPresenter x:Name="Text" VerticalAlignment="Center" Opacity="0.8" />
+                            <Ellipse x:Name="Dot" Width="6" Height="6" VerticalAlignment="Center" Fill="{StaticResource OffDot}" />
+                        </StackPanel>
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="PointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="Hover.Opacity" Value="0.12" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="Hover.Opacity" Value="0.2" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Checked">
+                                    <VisualState.Setters>
+                                        <Setter Target="Dot.Fill" Value="{StaticResource OnDot}" />
+                                        <Setter Target="Text.Opacity" Value="1" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="CheckedPointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="Dot.Fill" Value="{StaticResource OnDot}" />
+                                        <Setter Target="Text.Opacity" Value="1" />
+                                        <Setter Target="Hover.Opacity" Value="0.12" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="CheckedPressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="Dot.Fill" Value="{StaticResource OnDot}" />
+                                        <Setter Target="Text.Opacity" Value="1" />
+                                        <Setter Target="Hover.Opacity" Value="0.2" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+</ResourceDictionary>

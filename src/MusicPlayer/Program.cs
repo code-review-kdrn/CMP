@@ -1,0 +1,32 @@
+using MusicPlayer.Localization;
+using MusicPlayer.Settings;
+using Windows.Win32;
+using Windows.Win32.UI.WindowsAndMessaging;
+
+namespace MusicPlayer;
+
+internal static class Program
+{
+    [STAThread]
+    private static void Main(string[] args)
+    {
+        if (args is ["--link-files"]) { LinkFiles(); return; }
+        if (args is [ExplorerMenu.Argument])
+        {
+            args = ExplorerMenu.Receive();
+            if (args.Length == 0) return;
+        }
+        // 이미 켜져 있으면 화면을 준비하기 전에 파일만 넘기고 바로 끝낸다
+        if (SingleInstance.Claim(args)) XamlGeneratedProgram.XamlGeneratedMain();
+    }
+
+    // 처음 설치할 때 설치 파일이 부른다 (tools/setup.iss)
+    private static void LinkFiles()
+    {
+        Languages.Use(AppSettings.Load().Language);
+        var left = FileLinks.LinkAsync(FileLinks.Formats).GetAwaiter().GetResult();
+        if (left.Length > 0)
+            PInvoke.MessageBox(default, Strings.LinksLeft(string.Join(", ", left)),
+                "CMP", MESSAGEBOX_STYLE.MB_ICONINFORMATION | MESSAGEBOX_STYLE.MB_SETFOREGROUND);
+    }
+}

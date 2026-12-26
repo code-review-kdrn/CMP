@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CMP 소개</title>
+<meta name="description" content="앨범아트 색으로 물드는 유리창 같은 윈도우 음악 플레이어. 내 컴퓨터에 있는 음악 파일을 재생합니다.">
+<meta property="og:title" content="CMP">
+<meta property="og:description" content="앨범아트 색으로 물드는 유리창 같은 윈도우 음악 플레이어">
+<meta property="og:image" content="media/clear-glass.jpg">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root{color-scheme:dark;--top:#1f245f;--deep:#1b1942;--plum:#3a2a66;--rose:#e2849a;--gold:#ffc98a;--ink:#fff;--soft:#cfcbe6}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:16px}
+body{margin:0;background:var(--deep);color:var(--ink);font:17px/1.65 "Pretendard Variable",Pretendard,"Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:break-word;overflow-x:clip}
+img,video{display:block;width:100%;height:auto}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(34px,5vw,56px);line-height:1.12;font-weight:750;letter-spacing:-.02em}
+h2{font-size:clamp(26px,3.2vw,40px);line-height:1.2;font-weight:720;letter-spacing:-.015em}
+h3{font-size:19px;line-height:1.4;font-weight:680}
+p{color:var(--soft)}
+a{color:var(--gold)}
+.in{width:min(1240px,100%);margin:auto;padding-inline:clamp(16px,3vw,40px)}
+.band{padding-block:clamp(52px,8vw,112px)}
+.btn{display:inline-flex;align-items:center;min-height:48px;padding:0 24px;border-radius:24px;background:var(--gold);color:#2b1a3d;font-weight:700;text-decoration:none}
+.btn[aria-disabled]{background:#ffffff24;color:#fff}
+:focus-visible{outline:3px solid #fff;outline-offset:3px}
+
+/* 첫 화면: 사진 뒤에 같은 풍경을 두 배 폭으로 깔아, 넓은 화면에서도 끝이 잘려 보이지 않는다 */
+.hero{overflow:hidden;background:var(--deep)}
+.view{position:relative;isolation:isolate;width:min(100%,1760px,max(640px,(100svh - 190px)*16/9));margin:auto}
+.view::before{content:"";position:absolute;inset:0 -50%;z-index:-1;background:url(media/scenery.jpg) 0 0/100% 100%}
+header .in{display:flex;flex-wrap:wrap;gap:20px 48px;align-items:center;justify-content:space-between;padding-block:clamp(24px,3vw,36px)}
+header p{margin-top:8px;max-width:54em;font-size:18px}
+
+.songs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.songs img{aspect-ratio:4/5;object-fit:cover;object-position:24% 50%}
+
+.row{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,11fr);gap:clamp(24px,4vw,64px);align-items:center}
+.row+.row{margin-top:clamp(56px,8vw,112px)}
+.row:nth-child(even){grid-template-columns:minmax(0,11fr) minmax(0,5fr)}
+.row:nth-child(even) .txt{order:2}
+.row p{margin-top:14px}
+.row video{border-radius:14px}
+kbd{display:inline-block;min-width:30px;padding:1px 9px;border-radius:7px;background:#ffffff1f;color:#fff;font-family:inherit;font-weight:600;font-size:15px;text-align:center}
+
+.care{background:var(--rose);color:#2a1440}
+.care p{color:#3b1c4c}
+.list{background:var(--plum)}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:36px 48px}
+.cols p{margin-top:6px;font-size:16px}
+.keys{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,8fr);gap:32px 64px}
+dl{margin:0;columns:2;column-gap:48px}
+dl div{display:flex;justify-content:space-between;gap:16px;align-items:center;padding:10px 0;border-bottom:1px solid #ffffff26;break-inside:avoid}
+dt{color:var(--soft)}dd{margin:0;white-space:nowrap}
+.get{background:var(--gold);color:#2b1a3d}
+.get p,.get dt{color:#4a2f52}
+.get dl{columns:1}.get dl div{border-color:#2b1a3d33;align-items:baseline}
+.get dd{white-space:normal;text-align:right;font-weight:650}
+.get .btn{background:#2b1a3d;color:#fff;margin-top:26px}
+.get .btn[aria-disabled]{background:#2b1a3d;opacity:.75}
+.note{margin-top:20px;font-size:15px}
+footer{padding-block:40px 56px;font-size:14px}
+footer p+p{margin-top:8px}
+@media(max-width:860px){
+ .row,.row:nth-child(even),.keys{grid-template-columns:minmax(0,1fr)}
+ .row:nth-child(even) .txt{order:0}
+ .cols{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .songs{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:560px){.cols{grid-template-columns:minmax(0,1fr);gap:26px}dl{columns:1}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="view"><img src="media/clear-glass.jpg" width="1600" height="900" alt="해가 지는 산 풍경이 그대로 비치는 맑은 유리 창. 왼쪽에 앨범아트와 스펙트럼, 오른쪽에 재생목록이 있습니다."></div>
+  <div class="in">
+    <div>
+      <h1>CMP</h1>
+      <p>Code-review's Music Player. 내 컴퓨터에 있는 음악을 트는 윈도우 플레이어입니다. 창은 뒤가 비치는 유리이고, 곡이 바뀔 때마다 앨범아트의 색으로 물듭니다.</p>
+    </div>
+    <a class="btn" href="#get">내려받기</a>
+  </div>
+</header>
+
+<main>
+<section class="band">
+  <div class="in" style="padding-bottom:clamp(36px,5vw,64px)"><div class="row">
+    <div class="txt"><h2>곡마다 다른 색의 창</h2>
+      <p>유리는 앨범아트에서 가장 넓게 보이는 색으로 물들고, 스펙트럼은 그림에 어울리는 진하기로 색을 맞춥니다. 준비된 유리 색 4가지와 스펙트럼 색 7가지 중에서 정해 둘 수도 있습니다.</p></div>
+    <video src="media/track-change.mp4" poster="media/main-pink.jpg" muted loop playsinline aria-label="곡이 넘어가면서 창과 스펙트럼 색이 앨범아트에 맞춰 바뀌는 모습"></video>
+  </div></div>
+  <div class="songs">
+    <img src="media/main-pink.jpg" alt="분홍 앨범아트에 맞춰 자줏빛이 된 창" loading="lazy">
+    <img src="media/main-teal.jpg" alt="청록 앨범아트에 맞춰 청록빛이 된 창" loading="lazy">
+    <img src="media/main-blue.jpg" alt="푸른 앨범아트에 맞춰 짙은 남색이 된 창" loading="lazy">
+    <img src="media/main-orange.jpg" alt="주황과 파랑이 섞인 앨범아트에 맞춰 스펙트럼이 두 색으로 나뉜 창" loading="lazy">
+  </div>
+</section>
+
+<section class="in" style="padding-bottom:clamp(52px,8vw,112px)">
+  <div class="row">
+    <div class="txt"><h2>앨범아트를 끌어 다음 곡으로</h2>
+      <p>왼쪽으로 끌면 다음 곡, 오른쪽으로 끌면 이전 곡입니다. 끄는 동안 옆 곡의 그림과 이름이 함께 따라옵니다. 일시정지하면 앨범아트가 살짝 작아져 물러나고, 재생하면 다시 앞으로 나옵니다.</p></div>
+    <video src="media/swipe.mp4" poster="media/swipe.jpg" muted loop playsinline aria-label="앨범아트를 좌우로 끌어 곡을 넘기고, 일시정지하면 앨범아트가 작아지는 모습"></video>
+  </div>
+  <div class="row">
+    <div class="txt"><h2>박자를 타는 작은 등</h2>
+      <p>음량 옆 L과 R이 왼쪽과 오른쪽 소리에 맞춰 따로 깜빡입니다. 소리가 커지는 순간 켜졌다가 바로 꺼지고, 한쪽에서만 악기가 울리면 그쪽만 켜집니다.</p></div>
+    <video src="media/lamps.mp4" poster="media/lamps.jpg" muted loop playsinline aria-label="음량 옆의 작은 등 두 개가 박자에 맞춰 깜빡이는 모습"></video>
+  </div>
+  <div class="row">
+    <div class="txt"><h2>가사는 앨범아트 옆에</h2>
+      <p>음악 파일에 가사가 들어 있으면 <kbd>L</kbd> 키로 펼칩니다. 앨범아트가 옆으로 물러나고 가사가 나란히 놓입니다. 가사가 없는 곡에서는 닫혔다가, 있는 곡이 나오면 다시 열립니다. 글자 크기는 작게, 보통, 크게 중에서 고릅니다.</p></div>
+    <video src="media/lyrics.mp4" poster="media/lyrics.jpg" muted loop playsinline aria-label="가사를 여닫는 모습"></video>
+  </div>
+  <div class="row">
+    <div class="txt"><h2>치는 대로 찾는 목록</h2>
+      <p>검색 칸에 글자를 치면 목록이 바로 추려집니다. <kbd>Enter</kbd>를 누르면 찾은 첫 곡을 재생하고, <kbd>Esc</kbd>를 누르면 원래 목록으로 돌아갑니다.</p></div>
+    <video src="media/search.mp4" poster="media/main-teal.jpg" muted loop playsinline aria-label="재생목록을 검색하는 모습"></video>
+  </div>
+  <div class="row">
+    <div class="txt"><h2>자리를 덜 차지하는 납작한 창</h2>
+      <p>버튼 하나로 앨범아트와 재생 조작만 남깁니다. 높이를 조금 키우면 스펙트럼도 함께 보입니다. ‘항상 위에 표시’를 켜면 다른 일을 하면서도 곡을 넘길 수 있습니다. 다시 누르면 원래 크기로 돌아옵니다.</p></div>
+    <video src="media/mini.mp4" poster="media/mini-spectrum.jpg" muted loop playsinline aria-label="큰 창을 납작한 창으로 바꾸고, 높이를 키워 스펙트럼을 함께 보는 모습"></video>
+  </div>
+  <div class="row">
+    <div class="txt"><h2>유리를 취향대로</h2>
+      <p>투명도, 어둡기, 색 농도, 테두리 광택, 뒤 배경 흐림을 조절합니다. 설정을 움직이는 동안 플레이어가 바로 따라 바뀌어서 보면서 고를 수 있습니다. 흐림을 끄면 맨 위 사진처럼 창 뒤 풍경이 또렷하게 보입니다.</p></div>
+    <video src="media/appearance.mp4" poster="media/settings.jpg" muted loop playsinline aria-label="투명도와 색을 바꾸는 모습"></video>
+  </div>
+  <div class="row">
+    <div class="txt"><h2>한국어, 영어, 일본어</h2>
+      <p>처음에는 윈도우 언어를 따릅니다. 설정에서 다른 언어를 고르면 껐다 켜지 않아도 바로 바뀝니다. 그 밖의 언어를 쓰는 윈도우에서는 영어로 나옵니다.</p></div>
+    <video src="media/language.mp4" poster="media/language.jpg" muted loop playsinline aria-label="설정에서 표시 언어를 영어, 일본어, 한국어로 바꾸는 모습"></video>
+  </div>
+</section>
+
+<section class="band care">
+  <div class="in">
+    <h2 style="margin-bottom:clamp(28px,4vw,48px)">눈에 덜 띄지만 손이 많이 간 곳</h2>
+    <div class="cols">
+        <div><h3>들리는 만큼 보이는 저음</h3><p>귀에는 들리는데 막대가 가만히 있던 낮은 소리까지 그립니다. 25Hz부터 보여주고, 저음 막대는 덩어리로 솟게 다듬었습니다.</p></div>
+        <div><h3>절반으로 줄인 GPU 사용</h3><p>작은 등 두 개가 스펙트럼 전체만큼 GPU를 쓰던 것을 찾아 고쳤습니다. 최소화하면 그리기를 멈춥니다.</p></div>
+        <div><h3>가볍게 끌리는 창</h3><p>창을 끄는 동안에는 뒤 배경을 흐리는 계산을 쉬고, 놓으면 바로 되돌립니다.</p></div>
+        <div><h3>필요할 때만 굵은 스크롤바</h3><p>평소에는 2픽셀로 가늘고, 마우스를 올리면 잡기 쉽게 8픽셀로 굵어집니다.</p></div>
+        <div><h3>끝까지 닿는 진행 막대</h3><p>처음과 끝에서 손잡이가 막대 끝에 정확히 닿습니다. 손잡이는 마우스를 올렸을 때만 나타납니다.</p></div>
+        <div><h3>스르르 따라오는 목록</h3><p>곡이 바뀌면 목록이 부드럽게 넘어가 지금 곡을 가운데에 놓습니다. 마우스가 목록 위에 있으면 고르던 곡이 달아나지 않게 움직이지 않습니다.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band list">
+  <div class="in">
+    <h2 style="margin-bottom:clamp(28px,4vw,48px)">작지만 편한 기능</h2>
+    <div class="cols">
+      <div><h3>끌어다 놓으면 추가</h3><p>파일이나 폴더를 목록의 원하는 자리에 놓습니다. 하위 폴더까지 읽고, 이미 있는 곡은 건너뜁니다.</p></div>
+      <div><h3>여러 곡을 한꺼번에</h3><p>여러 곡을 골라 순서를 옮기거나 목록에서 뺍니다. 음악 파일은 지우지 않습니다.</p></div>
+      <div><h3>탐색기에서 바로 재생</h3><p>기본 앱으로 정해 두면 두 번 눌러 연 곡이 이미 켜진 플레이어에서 재생됩니다.</p></div>
+      <div><h3>미디어 키</h3><p>키보드와 헤드셋의 재생 버튼으로 창이 뒤에 있어도 조작합니다.</p></div>
+      <div><h3>듣던 곡 그대로</h3><p>재생목록, 고른 곡, 창 크기와 위치, 음량을 기억했다가 다음에 켤 때 되살립니다.</p></div>
+      <div><h3>셔플과 반복</h3><p>셔플은 모든 곡을 한 번씩 섞어서 재생하고, 이전 곡을 누르면 들은 순서대로 되돌아갑니다. 반복은 전체와 한 곡 중에서 고릅니다.</p></div>
+      <div><h3>음소거해도 보이는 스펙트럼</h3><p>음량을 줄이거나 꺼도 막대는 곡의 원래 소리대로 움직입니다.</p></div>
+      <div><h3>파일 정보</h3><p>목록의 곡에 마우스를 2초 올려 두면 형식, 음질, 비트레이트, 크기가 나옵니다.</p></div>
+      <div><h3>남은 시간</h3><p>지난 시간을 누르면 남은 시간으로 바뀝니다. 음량 막대에서는 휠도 됩니다.</p></div>
+      <div><h3>서서히 바뀌는 소리</h3><p>재생하거나 멈출 때, 곡을 넘길 때 소리가 0.5초 동안 부드럽게 커지고 작아집니다. 설정에서 끌 수 있습니다.</p></div>
+      <div><h3>폭을 줄이면 간소하게</h3><p>경계선을 끌어 재생목록을 넓히고 줄입니다. 많이 줄이면 간소한 모습으로 바뀝니다.</p></div>
+      <div><h3>부드럽게 빠지는 곡</h3><p>목록에서 뺀 곡은 흐려지며 사라지고, 아래 곡들이 미끄러져 올라와 자리를 메웁니다.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="in keys">
+    <div><h2>키보드만으로도</h2><p style="margin-top:14px">단축키는 설정에서 원하는 키로 바꿀 수 있습니다. 처음 설치했을 때는 이렇게 정해져 있습니다.</p></div>
+    <dl>
+      <div><dt>재생, 일시정지</dt><dd><kbd>Space</kbd></dd></div>
+      <div><dt>이전 곡, 다음 곡</dt><dd><kbd>←</kbd> <kbd>→</kbd></dd></div>
+      <div><dt>5초 뒤로, 앞으로</dt><dd><kbd>,</kbd> <kbd>.</kbd></dd></div>
+      <div><dt>음량</dt><dd><kbd>↑</kbd> <kbd>↓</kbd></dd></div>
+      <div><dt>음소거</dt><dd><kbd>M</kbd></dd></div>
+      <div><dt>고른 곡 재생</dt><dd><kbd>Enter</kbd></dd></div>
+      <div><dt>셔플 켜기, 끄기</dt><dd><kbd>S</kbd> <kbd>D</kbd></dd></div>
+      <div><dt>반복 바꾸기</dt><dd><kbd>R</kbd></dd></div>
+      <div><dt>가사</dt><dd><kbd>L</kbd></dd></div>
+      <div><dt>목록에서 빼기</dt><dd><kbd>Del</kbd></dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="band get" id="get">
+  <div class="in keys">
+    <div>
+      <h2>설치 파일 하나로 끝</h2>
+      <p style="margin-top:14px">필요한 것이 모두 들어 있어 인터넷 없이도 설치됩니다. 새 버전은 같은 방법으로 설치하면 설정과 재생목록을 그대로 두고 업데이트됩니다.</p>
+      <a class="btn" id="download" aria-disabled="true">내려받기 준비 중</a>
+      <p class="note">설치할 때 Windows의 SmartScreen 경고가 나올 수 있습니다. 개인이 만들어 코드 서명을 하지 않았기 때문이며, ‘추가 정보’를 누른 뒤 ‘실행’을 고르면 설치됩니다.</p>
+    </div>
+    <dl>
+      <div><dt>운영체제</dt><dd>Windows 11 (64비트)</dd></div>
+      <div><dt>재생 형식</dt><dd>MP3, FLAC, M4A, AAC, WAV, WMA, OGG, Opus</dd></div>
+      <div><dt>설치 파일 크기</dt><dd>약 58MB</dd></div>
+      <div><dt>관리자 권한</dt><dd>필요 없음</dd></div>
+      <div><dt>인터넷 연결</dt><dd>쓰지 않음</dd></div>
+      <div><dt>화면 언어</dt><dd>한국어, 영어, 일본어</dd></div>
+    </dl>
+  </div>
+</section>
+</main>
+
+<footer><div class="in">
+  <p>만든 사람 Code-review. WinUI 3, NAudio, NVorbis, Concentus, TagLib#, Pretendard를 사용했습니다.</p>
+  <p>화면에 나오는 곡 이름과 앨범아트의 권리는 각 권리자에게 있으며, 음악은 플레이어에 포함되지 않습니다. 가사 화면의 문구는 소개용 예시입니다.</p>
+</div></footer>
+
+<script>
+{
+  // 비워 두면 '내려받기 준비 중'으로 보인다
+  const DOWNLOAD_URL = 'https://github.com/code-review-kdrn/CMP/releases/latest';
+
+  if (DOWNLOAD_URL) {
+    const a = document.getElementById('download');
+    a.href = DOWNLOAD_URL; a.textContent = '내려받기'; a.removeAttribute('aria-disabled');
+  }
+  // 화면에 보이는 영상만 재생하고, 누르면 멈춘다
+  const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const seen = new IntersectionObserver(list => { for (const { target: v, isIntersecting: on } of list) on && !v.dataset.off ? v.play().catch(() => {}) : v.pause(); }, { threshold: .25 });
+  for (const v of document.querySelectorAll('video')) {
+    if (still) { v.controls = true; continue; }
+    v.title = '누르면 멈추거나 이어서 재생합니다';
+    v.onclick = () => { if (v.paused) { delete v.dataset.off; v.play(); } else { v.dataset.off = 1; v.pause(); } };
+    seen.observe(v);
+  }
+}
+</script>
+</body>
+</html>

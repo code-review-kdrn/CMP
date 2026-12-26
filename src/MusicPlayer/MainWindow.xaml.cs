@@ -1,0 +1,376 @@
+using Microsoft.UI.Windowing;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
+using MusicPlayer.Appearance;
+using MusicPlayer.Controls;
+using MusicPlayer.Library;
+using MusicPlayer.Localization;
+using MusicPlayer.Playback;
+using MusicPlayer.Settings;
+using MusicPlayer.Views;
+using MusicPlayer.Windowing;
+using Windows.ApplicationModel.DataTransfer;
+using Windows.System;
+
+namespace MusicPlayer;
+
+/// <summary>플레이어 창. 화면들을 배치하고 창 크기, 끌어다 놓기, 단축키를 맡는다.</summary>
+public sealed partial class MainWindow : Window
+{
+    private const double DefaultWidth = 1312, DefaultHeight = 784;
+    private const double MiniWidth = 820, MiniHeight = 206;
+    private const double ListGap = 36;          // 재생 화면과 재생목록 사이
+    private const double MinPlayWidth = 440, MinListWidth = 200;    // 경계선을 끌어 줄일 수 있는 한계
+    private const double CompactBelow = 480;    // 창 높이가 이보다 낮으면 납작한 레이아웃
+    private const double CaptionButtons = 144;  // 오른쪽 위 최소화·최대화·닫기 자리
+    private const double WorkSpace = 34;        // 납작한 창에서 뒤에서 일하는 중이라는 표시가 차지하는 폭
+
+    private readonly AppSettings _settings;
+    private readonly Player _player;
+    private readonly Theme _theme;
+    private readonly MusicLibrary _library;
+    private readonly Command[] _commands;
+    private readonly DispatcherTimer _noticeTimer = new() { Interval = TimeSpan.FromSeconds(2.5) };
+    private readonly List<string> _opening = [];        // 탐색기에서 열었고 아직 목록에 넣지 않은 파일
+    private readonly DispatcherTimer _openTimer = new() { Interval = TimeSpan.FromSeconds(0.25) };
+    private readonly DispatcherTimer _restTimer = new() { Interval = TimeSpan.FromSeconds(0.5) };
+    private SettingsWindow? _settingsWindow;
+    private bool _compact;
+    private bool _tabbing;                      // Tab으로 버튼 사이를 옮겨 다니는 중
+    private Windows.Graphics.SizeInt32? _fullSize;     // 납작한 창으로 바꾸기 전 크기
+    private Windows.Graphics.RectInt32 _bounds;        // 최대화·최소화하지 않았을 때의 크기와 위치
+    private bool _maximized;
+    private readonly DispatcherTimer _saveTimer = new() { Interval = TimeSpan.FromSeconds(1) };
+
+    public MainWindow(AppSettings settings, Player player, Theme theme, MusicLibrary library)
+    {
+        (_settings, _player, _theme, _library) = (settings, player, theme, library);
+        InitializeComponent();
+        SetUpWindow();
+
+        player.Shuffle = settings.Shuffle;
+        player.Repeat = settings.Repeat;
+        player.Fade = settings.Fade;
+        ListButton.IsChecked = settings.ShowList;
+
+        _commands = BuildCommands(settings, player);
+        Root.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler(Root_PointerPressed), true);
+        var mediaKeys = new MediaKeys(WinRT.Interop.WindowNative.GetWindowHandle(this), player);
+
+        NowPlaying.Attach(player, settings, theme);
+        Playlist.Attach(player, library, settings, theme);
+        _noticeTimer.Tick += (_, _) => { _noticeTimer.Stop(); Notice.Opacity = 0; };
+
+        // 짧은 일이 잇달아 끝나고 시작될 때 깜빡이지 않게, 조금 더 돌다가 멈춘다
+        _restTimer.Tick += (_, _) => { _restTimer.Stop(); WorkRing.IsActive = false; };
+        BackgroundWork.Changed += () =>
+        {
+            _restTimer.Stop();
+            if (BackgroundWork.Running) WorkRing.IsActive = true;
+            else _restTimer.Start();
+        };
+
+        _openTimer.Tick += async (_, _) =>
+        {
+            _openTimer.Stop();
+            string[] files = [.. _opening];
+            _opening.Clear();
+            await library.AddAsync(files, true);
+        };
+
+        theme.Changed += ApplyGlass;
+        ApplyGlass();
+        settings.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(AppSettings.AlwaysOnTop)) ApplyAlwaysOnTop(); };
+        ApplyAlwaysOnTop();
+        settings.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(AppSettings.Fade)) player.Fade = settings.Fade; };
+
+        Languages.Changed += ShowLanguage;
+        ShowLanguage();
+
+        // 컴퓨터를 끄거나 강제로 끝나도 남아 있게, 바뀌고 나서 잠시 뒤에 저장한다
+        _saveTimer.Tick += (_, _) => SaveState();
+        settings.PropertyChanged += (_, _) => SaveSoon();
+        player.ModeChanged += SaveSoon;
+        player.TrackChanged += SaveSoon;
+        player.StateChanged += SaveSoon;
+
+        Closed += (_, _) =>
+        {
+            SaveState();
+            _settingsWindow?.Shutdown();
+            NowPlaying.Stop();
+            mediaKeys.Close();
+            player.Close();
+        };
+
+        Root.Loaded += async (_, _) =>
+        {
+            await library.RestoreAsync();
+            SingleInstance.Listen(files => DispatcherQueue.TryEnqueue(() => Open(files)));
+        };
+    }
+
+    private OverlappedPresenter Presenter => (OverlappedPresenter)AppWindow.Presenter;
+
+    private void SetUpWindow()
+    {
+        GlassWindow.SetUp(this, Root, DragArea);
+        GlassWindow.WatchMoving(this, moving => Glass.Moving = NowPlaying.Paused = moving);
+
+        double scale = GlassWindow.Scale(this);
+        var area = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
+        int w = Math.Min((int)(DefaultWidth * scale), area.Width), h = Math.Min((int)(DefaultHeight * scale), area.Height);
+        if (_settings.Window is { } last) RestorePlacement(last);
+        else AppWindow.MoveAndResize(new(area.X + (area.Width - w) / 2, area.Y + (area.Height - h) / 2, w, h));
+        RememberPlacement();
+        Presenter.PreferredMinimumWidth = (int)(560 * scale);
+        Presenter.PreferredMinimumHeight = (int)(MiniHeight * scale);
+        AppWindow.Changed += (_, e) =>
+        {
+            if (e.DidPresenterChange || e.DidSizeChange) Glass.FillsScreen = Presenter.State == OverlappedPresenterState.Maximized;
+            if (e.DidPresenterChange || e.DidSizeChange || e.DidPositionChange) RememberPlacement();
+        };
+        if (_settings.Window is { Maximized: true }) Presenter.Maximize();
+    }
+
+    private void RestorePlacement(WindowPlacement last)
+    {
+        if (last.FullWidth > 0) _fullSize = new(last.FullWidth, last.FullHeight);
+        AppWindow.Move(new(last.X, last.Y));        // 배율이 다른 화면이면 크기를 정하기 전에 먼저 옮겨야 한다
+        // 모니터가 빠지는 등으로 제목 표시줄이 보이지 않게 됐으면 화면 안으로 들인다
+        bool visible = DisplayArea.GetFromPoint(new(last.X + last.Width / 2, last.Y + 20), DisplayAreaFallback.None) is not null;
+        AppWindow.MoveAndResize(visible ? new(last.X, last.Y, last.Width, last.Height)
+            : GlassWindow.KeepOnScreen(AppWindow, last.X, last.Y, last.Width, last.Height));
+    }
+
+    private void RememberPlacement()
+    {
+        var state = Presenter.State;
+        if (state == OverlappedPresenterState.Minimized) return;
+        _maximized = state == OverlappedPresenterState.Maximized;
+        if (!_maximized) _bounds = new(AppWindow.Position.X, AppWindow.Position.Y, AppWindow.Size.Width, AppWindow.Size.Height);
+        SaveSoon();
+    }
+
+    // ------------------------------------------------------------ 상태 저장
+
+    private void SaveSoon()
+    {
+        _saveTimer.Stop();
+        _saveTimer.Start();
+    }
+
+    // 다음 실행 때 그대로 이어지도록 지금 상태를 모두 적는다
+    private void SaveState()
+    {
+        _settings.Shuffle = _player.Shuffle;
+        _settings.Repeat = _player.Repeat;
+        _settings.Window = new(_bounds.X, _bounds.Y, _bounds.Width, _bounds.Height, _maximized, _fullSize?.Width ?? 0, _fullSize?.Height ?? 0);
+        _library.RememberCurrent();
+        _settings.Save();
+        _saveTimer.Stop();      // 위에서 설정을 바꾸며 다시 켜진 것을 끈다
+    }
+
+    // ------------------------------------------------------------ 설정 반영
+
+    private void ApplyGlass() => Glass.Apply(_theme.Glass);
+
+    private void ApplyAlwaysOnTop() => Presenter.IsAlwaysOnTop = _settings.AlwaysOnTop;
+
+    // 이 창에 바로 놓인 글자를 다시 쓴다. 안에 든 화면들은 저마다 한다
+    private void ShowLanguage()
+    {
+        Root.Language = Languages.Current.Tag;      // 한자를 그 나라 모양으로 그린다
+        Bindings.Update();
+        UpdateLayoutMode();
+    }
+
+    private void Settings_Click(object sender, RoutedEventArgs e) =>
+        (_settingsWindow ??= new SettingsWindow(this, _settings, _theme)).Open();
+
+    // ------------------------------------------------------------ 배치
+
+    private void Root_SizeChanged(object sender, SizeChangedEventArgs e) => UpdateLayoutMode();
+
+    private void List_Click(object sender, RoutedEventArgs e)
+    {
+        _settings.ShowList = ListButton.IsChecked == true;
+        UpdateLayoutMode();
+    }
+
+    private void UpdateLayoutMode()
+    {
+        double w = Root.ActualWidth, h = Root.ActualHeight;
+        if (w == 0 || h == 0) return;
+        bool c = _compact = h < CompactBelow;
+
+        const double pad = 18;
+        Grid.SetRow(Body, c ? 0 : 1);
+        Grid.SetRowSpan(Body, c ? 2 : 1);
+        Body.Padding = c ? new Thickness(pad) : new Thickness(28, 4, 28, 28);
+
+        // 창 버튼이 앨범아트를 가리지 않게 납작한 창에서는 최소화·최대화·닫기 옆으로 옮긴다
+        TitleButtons.HorizontalAlignment = c ? HorizontalAlignment.Right : HorizontalAlignment.Left;
+        TitleButtons.Margin = c ? new Thickness(0, 4, CaptionButtons, 0) : new Thickness(14, 4, 0, 0);
+        WorkRing.Margin = new Thickness(0, 4, CaptionButtons + (c ? 76 + 12 : 32), 0);
+        DragArea.Margin = c ? new Thickness(0, 0, CaptionButtons + 80, 0) : new Thickness(136, 0, 0, 0);
+        Signature.Visibility = c ? Visibility.Collapsed : Visibility.Visible;      // 납작한 창에서는 곡 이름과 겹친다
+        MiniButton.Content = c ? "\uEE47" : "\uEE49";
+        MiniButton.SetLabel(c ? Strings.ToFullWindow : Strings.ToMiniWindow);
+
+        // 재생목록은 충분히 넓고 높은 창에서만 보인다
+        bool fits = !c && w >= 940;
+        bool show = _settings.ShowList && fits;
+        ListButton.Visibility = c ? Visibility.Collapsed : Visibility.Visible;
+        ListButton.IsEnabled = fits;
+        Playlist.Visibility = ListEdge.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        double shared = w - Body.Padding.Left - Body.Padding.Right - ListGap;
+        ListColumn.Width = new GridLength(show ? Math.Clamp(shared * _settings.ListShare / 100, MinListWidth, shared - MinPlayWidth) : 0);
+        Body.ColumnSpacing = show ? ListGap : 0;
+
+        const double rim = 4;       // 창 테두리는 가리지 않는다
+        NowPlaying.SetLayout(c, w, h, artSize: h - pad * 2, titleInset: CaptionButtons + 76 + WorkSpace,
+            left: Body.Padding.Left - rim, right: show ? ListGap : Body.Padding.Right - rim);
+    }
+
+    private void ListEdge_Moved(double x)
+    {
+        double shared = Body.ActualWidth - Body.Padding.Left - Body.Padding.Right - ListGap;
+        double list = Math.Clamp(Body.ActualWidth - Body.Padding.Right - x, MinListWidth, shared - MinPlayWidth);
+        _settings.ListShare = list / shared * 100;
+        UpdateLayoutMode();
+    }
+
+    private void Mini_Click(object sender, RoutedEventArgs e)
+    {
+        if (Presenter.State == OverlappedPresenterState.Maximized) Presenter.Restore();
+        double scale = Root.XamlRoot.RasterizationScale;
+        Windows.Graphics.SizeInt32 size;
+        if (_compact) size = _fullSize ?? new((int)(DefaultWidth * scale), (int)(DefaultHeight * scale));
+        else
+        {
+            _fullSize = AppWindow.Size;
+            size = new((int)(MiniWidth * scale), (int)(MiniHeight * scale));
+        }
+        // 왼쪽 위 위치를 유지
+        var at = AppWindow.Position;
+        AppWindow.MoveAndResize(GlassWindow.KeepOnScreen(AppWindow, at.X, at.Y, size.Width, size.Height));
+    }
+
+    // ------------------------------------------------------------ 입력
+
+    // 줄이나 버튼이 먼저 처리한 입력도 온다
+    private void Root_PointerPressed(object sender, PointerRoutedEventArgs e)
+    {
+        _tabbing = false;
+        if (!IsBlank(e.OriginalSource as DependencyObject)) return;
+        if (Typing) ListButton.Focus(FocusState.Pointer);      // 빈 곳을 눌러도 글자 칸에 남아 있으면 단축키를 쓸 수 없다
+        // Ctrl을 누르고 빈 곳에서 끌면 고른 곡에 더한다
+        if (!e.KeyModifiers.HasFlag(VirtualKeyModifiers.Control)) Playlist.ClearSelection();
+    }
+
+    // 누를 수 있는 것이 없는 자리인지
+    private static bool IsBlank(DependencyObject? at)
+    {
+        for (; at is not null; at = VisualTreeHelper.GetParent(at))
+            if (at is SelectorItem or ButtonBase or RangeBase or Splitter or TextBox) return false;
+        return true;
+    }
+
+    private void Root_DragOver(object sender, DragEventArgs e)
+    {
+        if (!e.DataView.Contains(StandardDataFormats.StorageItems)) return;
+        e.AcceptedOperation = DataPackageOperation.Copy;
+        e.DragUIOverride.Caption = Playlist.DragFiles(e);
+    }
+
+    private void Root_DragLeave(object sender, DragEventArgs e) => Playlist.EndFileDrag();
+
+    private async void Root_Drop(object sender, DragEventArgs e)
+    {
+        var before = Playlist.EndFileDrag();
+        if (!e.DataView.Contains(StandardDataFormats.StorageItems)) return;
+        try
+        {
+            var items = await e.DataView.GetStorageItemsAsync();
+            ShowNotice(Strings.Adding);
+            int added = await _library.AddAsync(items.Select(i => i.Path), false, before);
+            ShowNotice(added > 0 ? Strings.Added(added) : Strings.NothingAdded);
+        }
+        catch (Exception ex)    // 압축 파일 안의 항목처럼 읽을 수 없는 것을 놓은 경우
+        {
+            ShowNotice(Strings.CannotAdd(ex.Message));
+        }
+    }
+
+    // 여러 곡을 골라 열면 한 곡씩 따로 들어오므로, 잠깐 모았다가 한꺼번에 넣고 첫 곡부터 재생한다
+    private void Open(string[] files)
+    {
+        GlassWindow.BringToFront(this);
+        if (files.Length == 0) return;
+        _opening.AddRange(files);
+        _openTimer.Stop();
+        _openTimer.Start();
+    }
+
+    private void ShowNotice(string text)
+    {
+        NoticeText.Text = text;
+        Notice.Opacity = 1;
+        _noticeTimer.Stop();
+        _noticeTimer.Start();
+    }
+
+    // ------------------------------------------------------------ 단축키
+
+    /// <param name="Repeats">키를 누르고 있으면 계속 실행한다.</param>
+    private sealed record Command(Func<Shortcut> Key, Action Run, bool Repeats = false);
+
+    // 새 단축키는 AppSettings에 속성을, SettingsCatalog에 이름을, 여기에 할 일을 추가한다
+    private Command[] BuildCommands(AppSettings s, Player player) =>
+    [
+        new(() => s.KeyPlayPause, player.Toggle),
+        new(() => s.KeyPlaySelected, () => { if (!Playlist.PlaySelected() && !player.IsPlaying) player.Toggle(); }),
+        new(() => s.KeyNext, player.Next),
+        new(() => s.KeyPrevious, player.Previous),
+        new(() => s.KeyForward, () => player.SeekBy(5), true),
+        new(() => s.KeyBack, () => player.SeekBy(-5), true),
+        new(() => s.KeyVolumeUp, () => NowPlaying.StepVolume(1), true),
+        new(() => s.KeyVolumeDown, () => NowPlaying.StepVolume(-1), true),
+        new(() => s.KeyMute, NowPlaying.ToggleMute),
+        new(() => s.KeyOrderNormal, () => { player.Shuffle = false; ShowNotice(Strings.ShuffleOff); }),
+        new(() => s.KeyOrderShuffle, () => { player.Shuffle = true; ShowNotice(Strings.Shuffle); }),
+        new(() => s.KeyRepeat, () =>
+        {
+            player.Repeat = (RepeatMode)(((int)player.Repeat + 1) % 3);
+            ShowNotice(player.Repeat switch { RepeatMode.All => Strings.RepeatAll, RepeatMode.One => Strings.RepeatOne, _ => Strings.RepeatOff });
+        }),
+        new(() => s.KeyLyrics, () => { if (!NowPlaying.ToggleLyrics() && !_compact) ShowNotice(Strings.NoLyricsNotice); }),
+    ];
+
+    // 목록이나 버튼에 포커스가 있어도 단축키가 먼저다
+    private void Root_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == VirtualKey.Tab) _tabbing = true;
+        if (Typing) return;
+        if (ShortcutKeys.Read(e) is not { } pressed || NeededByFocused(pressed)) return;
+        if (_commands.FirstOrDefault(c => c.Key() == pressed) is not { } command) return;
+        e.Handled = true;
+        if (command.Repeats || !e.KeyStatus.WasKeyDown) command.Run();
+    }
+
+    // 글자를 치는 동안에는 단축키를 쓰지 않는다
+    private bool Typing => FocusManager.GetFocusedElement(Root.XamlRoot) is TextBox;
+
+    // Tab으로 고른 버튼과 슬라이더는 키보드로 쓸 수 있어야 한다
+    private bool NeededByFocused(Shortcut pressed) => _tabbing && pressed.Modifiers == VirtualKeyModifiers.None
+        && FocusManager.GetFocusedElement(Root.XamlRoot) switch
+        {
+            ButtonBase => pressed.Key is VirtualKey.Space or VirtualKey.Enter,
+            Slider => pressed.Key is VirtualKey.Left or VirtualKey.Right or VirtualKey.Up or VirtualKey.Down,
+            _ => false,
+        };
+}

@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Window
+    x:Class="MusicPlayer.Settings.SettingsWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:text="using:MusicPlayer.Localization"
+    xmlns:controls="using:MusicPlayer.Controls"
+    xmlns:settings="using:MusicPlayer.Settings">
+
+    <Grid x:Name="Root" KeyDown="Root_KeyDown">
+        <Grid.Resources>
+            <!-- 항목 종류별 입력 컨트롤 -->
+            <settings:SettingEditorSelector x:Key="EditorSelector">
+                <settings:SettingEditorSelector.Slider>
+                    <DataTemplate x:DataType="settings:SliderSetting">
+                        <StackPanel Orientation="Horizontal" Spacing="12">
+                            <Slider Width="190" Height="32" Minimum="{x:Bind Min}" Maximum="{x:Bind Max}" StepFrequency="{x:Bind Step}" IsThumbToolTipEnabled="False"
+                                    Value="{x:Bind Value, Mode=TwoWay}" AutomationProperties.Name="{x:Bind Label}" />
+                            <TextBlock Width="44" Text="{x:Bind ValueText, Mode=OneWay}" TextAlignment="Right" VerticalAlignment="Center" FontSize="13" Foreground="{StaticResource TextSoft}" />
+                        </StackPanel>
+                    </DataTemplate>
+                </settings:SettingEditorSelector.Slider>
+                <settings:SettingEditorSelector.Toggle>
+                    <DataTemplate x:DataType="settings:ToggleSetting">
+                        <!-- 켬/끔 글자가 없는 만큼 폭을 줄여 오른쪽 끝에 맞춘다 -->
+                        <ToggleSwitch MinWidth="0" OnContent="" OffContent="" Margin="0,0,-12,0" IsOn="{x:Bind Value, Mode=TwoWay}" AutomationProperties.Name="{x:Bind Label}" />
+                    </DataTemplate>
+                </settings:SettingEditorSelector.Toggle>
+                <settings:SettingEditorSelector.Choice>
+                    <DataTemplate x:DataType="settings:ChoiceSetting">
+                        <ComboBox MinWidth="170" ItemsSource="{x:Bind Choices}" DisplayMemberPath="Name"
+                                  SelectedIndex="{x:Bind SelectedIndex, Mode=TwoWay}" AutomationProperties.Name="{x:Bind Label}" />
+                    </DataTemplate>
+                </settings:SettingEditorSelector.Choice>
+                <settings:SettingEditorSelector.Shortcut>
+                    <DataTemplate x:DataType="settings:ShortcutSetting">
+                        <settings:ShortcutEditor Item="{x:Bind}" />
+                    </DataTemplate>
+                </settings:SettingEditorSelector.Shortcut>
+                <settings:SettingEditorSelector.Link>
+                    <DataTemplate x:DataType="settings:LinkSetting">
+                        <StackPanel Orientation="Horizontal" Spacing="12">
+                            <TextBlock Text="{x:Bind Status, Mode=OneWay}" VerticalAlignment="Center" FontSize="13" Foreground="{StaticResource TextSoft}" />
+                            <Button Width="100" Content="{x:Bind Button, Mode=OneWay}" IsEnabled="{x:Bind CanRun, Mode=OneWay}" Click="{x:Bind Run}" AutomationProperties.HelpText="{x:Bind Label}" />
+                        </StackPanel>
+                    </DataTemplate>
+                </settings:SettingEditorSelector.Link>
+                <settings:SettingEditorSelector.Info>
+                    <DataTemplate x:DataType="settings:InfoSetting">
+                        <TextBlock Text="{x:Bind Text}" FontSize="13" Foreground="{StaticResource TextSoft}" />
+                    </DataTemplate>
+                </settings:SettingEditorSelector.Info>
+            </settings:SettingEditorSelector>
+
+            <DataTemplate x:Key="ItemTemplate" x:DataType="settings:SettingItem">
+                <Grid MinHeight="56" Padding="16,8" ColumnSpacing="16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center" Spacing="2">
+                        <TextBlock Text="{x:Bind Label}" FontSize="14" TextWrapping="Wrap" Foreground="{StaticResource TextStrong}" />
+                        <TextBlock Text="{x:Bind Description}" Visibility="{x:Bind HasDescription}" FontSize="12" TextWrapping="WrapWholeWords" Foreground="{StaticResource TextSoft}" />
+                    </StackPanel>
+                    <ContentControl Grid.Column="1" VerticalAlignment="Center" IsTabStop="False" Content="{x:Bind}" ContentTemplateSelector="{StaticResource EditorSelector}" />
+                </Grid>
+            </DataTemplate>
+
+            <DataTemplate x:Key="SectionTemplate" x:DataType="settings:SettingsSection">
+                <StackPanel Margin="0,0,0,18" Spacing="8">
+                    <TextBlock Text="{x:Bind Title}" FontSize="13" FontWeight="SemiBold" Margin="4,0,0,0" Foreground="{StaticResource TextSoft}" />
+                    <Border CornerRadius="10" Background="#14FFFFFF" BorderBrush="#1EFFFFFF" BorderThickness="1" Padding="0,4">
+                        <ItemsControl ItemsSource="{x:Bind Items}" ItemTemplate="{StaticResource ItemTemplate}" IsTabStop="False" />
+                    </Border>
+                </StackPanel>
+            </DataTemplate>
+        </Grid.Resources>
+
+        <Grid.RowDefinitions>
+            <RowDefinition Height="44" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="176" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <controls:GlassPanel x:Name="Glass" Grid.RowSpan="2" Grid.ColumnSpan="2" />
+
+        <Grid x:Name="DragArea" Grid.ColumnSpan="2" Background="Transparent">
+            <TextBlock Text="{x:Bind text:Strings.Settings}" FontFamily="{StaticResource ContentControlThemeFontFamily}" FontSize="14" FontWeight="SemiBold" Margin="24,4,0,0" VerticalAlignment="Center" Foreground="{StaticResource TextStrong}" />
+        </Grid>
+
+        <ListView x:Name="PageList" Grid.Row="1" Margin="10,6,0,16" SelectionMode="Single" SelectionChanged="PageList_SelectionChanged" AutomationProperties.Name="{x:Bind text:Strings.SettingsPages}">
+            <ListView.ItemTemplate>
+                <DataTemplate x:DataType="settings:SettingsPage">
+                    <StackPanel Orientation="Horizontal" Spacing="12" AutomationProperties.Name="{x:Bind Title}">
+                        <FontIcon Glyph="{x:Bind Glyph}" FontSize="16" />
+                        <TextBlock Text="{x:Bind Title}" FontSize="14" />
+                    </StackPanel>
+                </DataTemplate>
+            </ListView.ItemTemplate>
+        </ListView>
+
+        <ScrollViewer x:Name="PageScroll" FontFamily="{StaticResource ContentControlThemeFontFamily}" Grid.Row="1" Grid.Column="1" Margin="0,0,6,8" SizeChanged="PageScroll_SizeChanged">
+            <StackPanel Margin="18,6,18,8">
+                <Grid Margin="4,0,0,14">
+                    <TextBlock x:Name="PageTitle" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{StaticResource TextStrong}" />
+                    <Button x:Name="ResetButton" Content="{x:Bind text:Strings.Reset}" HorizontalAlignment="Right" Click="Reset_Click" ToolTipService.ToolTip="{x:Bind text:Strings.ResetHint}" />
+                </Grid>
+                <ItemsControl x:Name="SectionList" ItemTemplate="{StaticResource SectionTemplate}" IsTabStop="False" />
+            </StackPanel>
+        </ScrollViewer>
+        <!-- 위아래 끝을 흐리게 한 화면이 여기에 그려진다 (EdgeFade) -->
+        <Border x:Name="FadedPage" Grid.Row="1" Grid.Column="1" Margin="0,0,6,8" IsHitTestVisible="False" />
+    </Grid>
+</Window>

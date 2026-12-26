@@ -1,0 +1,94 @@
+using System.Diagnostics;
+using System.IO.Pipes;
+using System.Runtime.InteropServices;
+using System.Text.Json;
+
+namespace MusicPlayer;
+
+/// <summary>
+/// 플레이어를 하나만 띄운다. 탐색기에서 파일을 열 때마다 새로 실행되는데, 나중에 실행된 쪽은 이미 켜진 플레이어에 파일을 넘기고 끝난다.
+/// </summary>
+public static class SingleInstance
+{
+#if DEBUG
+    private const string Name = "MusicPlayerPC.Dev";     // 설치한 플레이어가 켜져 있어도 개발 중인 빌드를 따로 열어 볼 수 있게
+#else
+    private const string Name = "MusicPlayerPC";         // 설치 파일(tools/setup.iss)의 Id와 같아야 한다
+#endif
+    private static readonly TimeSpan GiveUp = TimeSpan.FromSeconds(5);
+    private static readonly string PipeName = $"{Name}.{Process.GetCurrentProcess().SessionId}";    // 로그인한 화면마다 따로
+    private static readonly Lock s_lock = new();
+    private static readonly List<string[]> s_waiting = [];      // 창이 준비되기 전에 들어온 요청
+    private static Mutex? s_mutex;                              // 끝날 때까지 쥐고 있어야 한다
+    private static Action<string[]>? s_opened;
+
+    /// <summary>이 실행이 플레이어가 되어야 하면 true. 이미 켜진 플레이어에 파일을 넘겼으면 false.</summary>
+    public static bool Claim(string[] args)
+    {
+        string[] files = [.. args.Where(a => a.Length > 0).Select(Path.GetFullPath)];    // 받는 쪽은 현재 폴더가 다르다
+        var clock = Stopwatch.StartNew();
+        do
+        {
+            s_mutex = new Mutex(false, Name, out bool first);
+            if (first)
+            {
+                s_waiting.Add(files);
+                _ = Task.Run(ReceiveAsync);
+                return true;
+            }
+            s_mutex.Dispose();
+            s_mutex = null;
+            if (Send(files)) return false;      // 실패하면 켜지는 중이거나 끝나는 중이니 다시 확인한다
+        }
+        while (clock.Elapsed < GiveUp);
+        s_waiting.Add(files);                   // 켜진 쪽이 응답하지 않으면 그냥 새로 연다
+        return true;
+    }
+
+    /// <summary>파일 열기 요청을 받기 시작한다. 그동안 쌓인 것부터 차례로 전달하며, 아무 스레드에서나 불릴 수 있다.</summary>
+    /// <param name="opened">열 파일. 파일 없이 다시 실행한 것이면 비어 있다.</param>
+    public static void Listen(Action<string[]> opened)
+    {
+        lock (s_lock)
+        {
+            s_opened = opened;
+            foreach (var files in s_waiting) opened(files);
+            s_waiting.Clear();
+        }
+    }
+
+    private static bool Send(string[] files)
+    {
+        try
+        {
+            using var pipe = new NamedPipeClientStream(".", PipeName, PipeDirection.Out, PipeOptions.CurrentUserOnly);
+            pipe.Connect(300);
+            AllowSetForegroundWindow(-1);       // 방금 클릭으로 실행된 쪽만 다른 창을 앞으로 보낼 권한을 줄 수 있다
+            JsonSerializer.Serialize(pipe, files);
+            return true;
+        }
+        catch (Exception e) when (e is IOException or TimeoutException or UnauthorizedAccessException) { return false; }
+    }
+
+    private static async Task ReceiveAsync()
+    {
+        while (true)
+        {
+            try
+            {
+                using var pipe = new NamedPipeServerStream(PipeName, PipeDirection.In, 1, PipeTransmissionMode.Byte,
+                    PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+                await pipe.WaitForConnectionAsync();
+                var files = await JsonSerializer.DeserializeAsync<string[]>(pipe) ?? [];
+                lock (s_lock)
+                {
+                    if (s_opened is null) s_waiting.Add(files);
+                    else s_opened(files);
+                }
+            }
+            catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { await Task.Delay(100); }
+        }
+    }
+
+    [DllImport("user32.dll")] private static extern bool AllowSetForegroundWindow(int processId);
+}

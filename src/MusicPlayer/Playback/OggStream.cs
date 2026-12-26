@@ -1,0 +1,78 @@
+using System.Runtime.InteropServices;
+using MusicPlayer.Localization;
+using NAudio.Wave;
+
+namespace MusicPlayer.Playback;
+
+/// <summary>Windows가 열지 못하는 OGG 파일(Vorbis, Opus)을 직접 풀어 float 소리로 돌려준다.</summary>
+public abstract class OggStream : WaveStream
+{
+    private WaveFormat _format = null!;
+    private long _frames;           // 곡 전체 길이
+    private long _frame;            // 다음에 읽을 위치
+    private bool _moved = true;     // 다음에 읽을 때 _frame으로 옮겨야 하는지
+
+    public static bool IsOgg(string path) =>
+        Path.GetExtension(path).ToLowerInvariant() is ".ogg" or ".opus";
+
+    /// <summary>확장자가 .ogg여도 Opus가 들어 있을 수 있어 내용을 보고 고른다.</summary>
+    public static OggStream Open(string path)
+    {
+        var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16);
+        try
+        {
+            Span<byte> head = stackalloc byte[36];
+            int read = file.ReadAtLeast(head, head.Length, throwOnEndOfStream: false);
+            file.Position = 0;
+            if (read == head.Length && head.StartsWith("OggS"u8))
+            {
+                if (head[28..].SequenceEqual("OpusHead"u8)) return new OpusStream(new OggFile(file));
+                if (head[28..].StartsWith("\u0001vorbis"u8)) return new VorbisStream(new OggFile(file));
+            }
+            throw new NotSupportedException(Strings.UnknownOgg);
+        }
+        catch (Exception e)
+        {
+            file.Dispose();
+            if (e is IOException or NotSupportedException) throw;
+            throw new NotSupportedException(Strings.BrokenOgg, e);     // 디코더마다 오류의 종류가 제각각이다
+        }
+    }
+
+    protected static NotSupportedException Broken() => new(Strings.BadOgg);
+
+    protected void SetFormat(int sampleRate, int channels, long frames)
+    {
+        _format = WaveFormat.CreateIeeeFloatWaveFormat(sampleRate, channels);
+        _frames = Math.Max(0, frames);
+    }
+
+    /// <summary>읽을 위치를 옮긴다 (0 이상, 곡 길이 미만).</summary>
+    protected abstract void SeekTo(long frame);
+
+    /// <summary>소리를 채우고 채운 값의 수를 돌려준다. 더 없으면 0.</summary>
+    protected abstract int ReadSamples(Span<float> samples);
+
+    public override WaveFormat WaveFormat => _format;
+    public override long Length => _frames * _format.BlockAlign;
+
+    /// <summary>실제 이동은 다음에 읽을 때 한다. 깨진 파일의 오류가 재생 오류로 전해지고, 화면도 멈추지 않는다.</summary>
+    public override long Position
+    {
+        get => _frame * _format.BlockAlign;
+        set { _frame = Math.Clamp(value / _format.BlockAlign, 0, _frames); _moved = true; }
+    }
+
+    public override int Read(byte[] buffer, int offset, int count)
+    {
+        if (_frame >= _frames) return 0;
+        if (_moved) { SeekTo(_frame); _moved = false; }
+
+        int channels = _format.Channels;
+        int wanted = (int)Math.Min(count / _format.BlockAlign, _frames - _frame) * channels;
+        var samples = MemoryMarshal.Cast<byte, float>(buffer.AsSpan(offset, wanted * sizeof(float)));
+        int read = ReadSamples(samples);
+        _frame += read / channels;
+        return read * sizeof(float);
+    }
+}
