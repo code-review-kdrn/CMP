@@ -24,44 +24,53 @@ Everything is included, so you can install it without an internet connection or 
 
 ## Features
 
-| Lyrics | Clear glass with blur turned off |
-| --- | --- |
-| ![Lyrics shown next to the album art](docs/showcase/media/lyrics.jpg) | ![The scenery behind the window showing through](docs/showcase/media/clear-glass.jpg) |
-| **Mini window** | **Settings** |
-| ![The mini window with the spectrum showing](docs/showcase/media/mini-spectrum.jpg) | ![The settings window in English](docs/showcase/media/language.jpg) |
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/showcase/media/readme/glass.webp" width="100%" alt="Changing the transparency and color of the glass"><br><b>Glass, your way</b><br>Adjust transparency, darkness, color, edge shine and blur, and see the change right away.</td>
+<td width="50%" valign="top"><img src="docs/showcase/media/readme/swipe.webp" width="100%" alt="Dragging the album art to change songs"><br><b>Drag the art to change songs</b><br>Drag left for the next song, right for the previous one.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/showcase/media/readme/lyrics.webp" width="100%" alt="Lyrics opening next to the album art"><br><b>Lyrics beside the album art</b><br>Shows lyrics stored in the file, and can scroll them to match the length of the song.</td>
+<td width="50%" valign="top"><img src="docs/showcase/media/readme/lights.webp" width="100%" alt="The spectrum and two small lights moving with the sound"><br><b>Lights that follow the sound</b><br>The spectrum starts as low as 25 Hz, and two small lights blink with the left and right channels.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/showcase/media/readme/mini.webp" width="100%" alt="The spectrum appearing as the mini window is made taller"><br><b>A mini window</b><br>One button shrinks the player. Make it a little taller to see the spectrum too.</td>
+<td width="50%" valign="top"><img src="docs/showcase/media/readme/search.webp" width="100%" alt="The playlist narrowing down while typing"><br><b>Search as you type</b><br>The list narrows down with every letter.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/showcase/media/readme/add.webp" width="100%" alt="Dropping music files between songs in the playlist"><br><b>Drop songs where you want them</b><br>Drag files or folders to the exact spot in the list.</td>
+<td width="50%" valign="top"><img src="docs/showcase/media/readme/reorder.webp" width="100%" alt="Moving several selected songs at once"><br><b>Move several songs at once</b><br>Reorder them or remove them from the list. Your music files are never deleted.</td>
+</tr>
+</table>
 
-The app is available in English, Korean and Japanese. Some of the screenshots show it in Korean.
+- **Supported formats:** MP3, FLAC, M4A, AAC, WAV, WMA, OGG, Opus
+- **Supported languages:** English, Korean, Japanese (the clips show the Korean version)
+- **Media keys:** Global media keys are supported.
+
+<details>
+<summary><b>See more features</b></summary>
 
 **Appearance**
-- The glass takes on the most prominent color in the album art, and the spectrum picks matching colors at a strength that suits the picture. You can also choose from 4 preset glass colors and 7 spectrum colors.
-- Adjust transparency, darkness, tint strength, edge shine and background blur.
-- One button switches to the mini window. Make it a little taller to show the spectrum too.
+- The glass takes on the most prominent color in the album art. You can also choose from 4 preset glass colors and 7 spectrum colors.
 - To save GPU power, the background blur pauses while you drag the window, and drawing pauses while it's minimized.
 
 **Playback**
-- Plays MP3, FLAC, M4A, AAC, WAV, WMA, OGG and Opus.
 - Shuffle, repeat all and repeat one. Going back while shuffling retraces the songs in the order you heard them.
-- The sound fades when you play, pause or skip to another song. You can turn this off in Settings.
-- Drag the album art left or right to go to the next or previous song. The neighboring song's art and title follow along as you drag.
-- Shows lyrics stored in the file next to the album art, in small, medium or large text.
-- Turn on "Auto-scroll" above the album art and the lyrics scroll to match the length of the song, reaching the end as it finishes. If you scroll by hand, it carries on from there.
-- The spectrum shows sounds as low as 25 Hz.
-- Two small lights next to the volume blink separately with the left and right channels.
-- Media keys on your keyboard or headset work even when the window is in the background.
+- The sound fades when you play, pause or change songs. You can turn this off in Settings.
+- Lyrics come in small, medium or large text. If you scroll by hand while "Auto-scroll" is on, it carries on from there.
 
 **Playlist**
-- Drop files or folders exactly where you want them in the list.
-- Select several songs to move them or remove them from the list. Your music files are never deleted.
-- A small spinner appears to the left of the window buttons while songs are being added or album art is loading.
-- The list narrows down as you type.
 - Drag the divider to resize the list. Make it narrow enough and it switches to a compact view.
-- When the song changes, the list centers on it. It stays put while your mouse is over the list, so the song you were about to pick doesn't slip away.
-- The scroll bar stays thin until you point at it.
+- When the song changes, the list centers on it. It stays put while your mouse is over the list.
+
+**Opening from File Explorer**
 - Set CMP as your default app, and songs opened from File Explorer play in the window that's already open.
-- Even if it isn't the default app, you can right-click music files in File Explorer and choose "Play with CMP". It works with several files at once. In the new Windows 11 menu, it's under "Show more options".
+- Even if it isn't the default app, you can right-click music files and choose "Play with CMP". It works with several files at once. In the new Windows 11 menu, it's under "Show more options".
 
 **Languages**
-- Available in English, Korean and Japanese. It follows your Windows language at first, and you can change it on the Program page in Settings. If Windows is in any other language, the app is shown in English.
+- CMP follows your Windows language at first, and you can change it on the Program page in Settings. If Windows is in any other language, the app is shown in English.
+
+</details>
 
 ## Shortcuts
 
