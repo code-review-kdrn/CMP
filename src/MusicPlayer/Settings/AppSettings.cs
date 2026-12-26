@@ -7,8 +7,12 @@ using Windows.System;
 namespace MusicPlayer.Settings;
 
 /// <summary>창 크기와 위치(픽셀). 최대화했으면 되돌렸을 때의 값.</summary>
-/// <param name="FullWidth">납작한 창에서 돌아갈 큰 창의 크기. 0이면 기본 크기.</param>
-public sealed record WindowPlacement(int X, int Y, int Width, int Height, bool Maximized, int FullWidth, int FullHeight);
+/// <param name="Full">납작한 창에서 돌아갈 큰 창의 자리. 아직 없으면 null.</param>
+/// <param name="Mini">큰 창에서 돌아갈 납작한 창의 자리. 아직 없으면 null.</param>
+public sealed record WindowPlacement(int X, int Y, int Width, int Height, bool Maximized, WindowBounds? Full, WindowBounds? Mini);
+
+/// <summary>창 크기와 위치(픽셀).</summary>
+public sealed record WindowBounds(int X, int Y, int Width, int Height);
 
 /// <summary>
 /// 저장되는 사용자 설정 전부. 값이 바뀌면 PropertyChanged로 알리므로 쓰는 쪽은 그것만 듣고 반영한다.

@@ -40,8 +40,8 @@ public sealed partial class MainWindow : Window
     private SettingsWindow? _settingsWindow;
     private bool _compact;
     private bool _tabbing;                      // Tab으로 버튼 사이를 옮겨 다니는 중
-    private Windows.Graphics.SizeInt32? _fullSize;     // 납작한 창으로 바꾸기 전 크기
-    private Windows.Graphics.RectInt32 _bounds;        // 최대화·최소화하지 않았을 때의 크기와 위치
+    private WindowBounds? _full, _mini;         // 큰 창과 납작한 창을 서로 바꾸기 전의 자리. 바꾼 적이 없으면 null
+    private WindowBounds _bounds = new(0, 0, 0, 0);     // 최대화·최소화하지 않았을 때의 크기와 위치
     private bool _maximized;
     private readonly DispatcherTimer _saveTimer = new() { Interval = TimeSpan.FromSeconds(1) };
 
@@ -138,12 +138,18 @@ public sealed partial class MainWindow : Window
 
     private void RestorePlacement(WindowPlacement last)
     {
-        if (last.FullWidth > 0) _fullSize = new(last.FullWidth, last.FullHeight);
-        AppWindow.Move(new(last.X, last.Y));        // 배율이 다른 화면이면 크기를 정하기 전에 먼저 옮겨야 한다
+        (_full, _mini) = (last.Full, last.Mini);
+        Place(new(last.X, last.Y, last.Width, last.Height));
+    }
+
+    // 기억해 둔 자리에 그대로 놓는다
+    private void Place(WindowBounds to)
+    {
         // 모니터가 빠지는 등으로 제목 표시줄이 보이지 않게 됐으면 화면 안으로 들인다
-        bool visible = DisplayArea.GetFromPoint(new(last.X + last.Width / 2, last.Y + 20), DisplayAreaFallback.None) is not null;
-        AppWindow.MoveAndResize(visible ? new(last.X, last.Y, last.Width, last.Height)
-            : GlassWindow.KeepOnScreen(AppWindow, last.X, last.Y, last.Width, last.Height));
+        bool visible = DisplayArea.GetFromPoint(new(to.X + to.Width / 2, to.Y + 20), DisplayAreaFallback.None) is not null;
+        Windows.Graphics.RectInt32 at = visible ? new(to.X, to.Y, to.Width, to.Height) : GlassWindow.KeepOnScreen(AppWindow, to.X, to.Y, to.Width, to.Height);
+        AppWindow.MoveAndResize(at);
+        if (AppWindow.Size.Width != at.Width || AppWindow.Size.Height != at.Height) AppWindow.MoveAndResize(at);     // 배율이 다른 화면으로 가면 그 배율만큼 크기가 달라진다
     }
 
     private void RememberPlacement()
@@ -168,7 +174,7 @@ public sealed partial class MainWindow : Window
     {
         _settings.Shuffle = _player.Shuffle;
         _settings.Repeat = _player.Repeat;
-        _settings.Window = new(_bounds.X, _bounds.Y, _bounds.Width, _bounds.Height, _maximized, _fullSize?.Width ?? 0, _fullSize?.Height ?? 0);
+        _settings.Window = new(_bounds.X, _bounds.Y, _bounds.Width, _bounds.Height, _maximized, _full, _mini);
         _library.RememberCurrent();
         _settings.Save();
         _saveTimer.Stop();      // 위에서 설정을 바꾸며 다시 켜진 것을 끈다
@@ -248,16 +254,15 @@ public sealed partial class MainWindow : Window
     {
         if (Presenter.State == OverlappedPresenterState.Maximized) Presenter.Restore();
         double scale = Root.XamlRoot.RasterizationScale;
-        Windows.Graphics.SizeInt32 size;
-        if (_compact) size = _fullSize ?? new((int)(DefaultWidth * scale), (int)(DefaultHeight * scale));
-        else
-        {
-            _fullSize = AppWindow.Size;
-            size = new((int)(MiniWidth * scale), (int)(MiniHeight * scale));
-        }
-        // 왼쪽 위 위치를 유지
-        var at = AppWindow.Position;
-        AppWindow.MoveAndResize(GlassWindow.KeepOnScreen(AppWindow, at.X, at.Y, size.Width, size.Height));
+        var from = _bounds;
+        if (_compact || from.Height < CompactBelow * scale) _mini = from;       // 납작한 창을 최대화했다가 되돌린 것일 수도 있다
+        else _full = from;
+        var to = _compact ? _full : _mini;
+        if (to is not null) { Place(to); return; }
+
+        // 처음 바꿀 때는 왼쪽 위 위치를 유지
+        var (width, height) = _compact ? (DefaultWidth, DefaultHeight) : (MiniWidth, MiniHeight);
+        AppWindow.MoveAndResize(GlassWindow.KeepOnScreen(AppWindow, from.X, from.Y, (int)(width * scale), (int)(height * scale)));
     }
 
     // ------------------------------------------------------------ 입력
