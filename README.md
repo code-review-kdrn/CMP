@@ -2,112 +2,124 @@
 
 **Code-review's Music Player**
 
-앨범아트 색으로 물드는 유리창 같은 윈도우 음악 플레이어입니다. 내 컴퓨터에 있는 음악 파일을 재생합니다.
+English · [한국어](README.ko.md) · [日本語](README.ja.md)
 
-![곡이 바뀔 때마다 창과 스펙트럼 색이 앨범아트를 따라 바뀌는 모습](docs/showcase/media/demo.gif)
+A Windows music player that looks like a pane of glass tinted by your album art. It plays the music files on your computer.
 
-**[내려받기](../../releases/latest)** · [기능](#기능) · [단축키](#단축키) · [직접 빌드하기](#직접-빌드하기)
+![The window and spectrum change color to match the album art with each song](docs/showcase/media/demo.gif)
 
-## 설치
+**[Download](../../releases/latest)** · [Features](#features) · [Shortcuts](#shortcuts) · [Build from source](#build-from-source)
 
-Windows 11(64비트)에서 쓸 수 있습니다.
+## Install
 
-1. [릴리스](../../releases/latest)에서 `CMP-Setup-버전.exe`를 받아 실행합니다.
-2. 음악 파일이나 폴더를 창에 끌어다 놓습니다.
+Requires Windows 11 (64-bit).
 
-필요한 것이 모두 들어 있어 인터넷과 관리자 권한 없이 설치됩니다. 업데이트할 때는 새 설치 파일을 실행하면 되고, 설정과 재생목록은 그대로 남습니다.
+1. Download `CMP-Setup-<version>.exe` from [Releases](../../releases/latest) and run it.
+2. Drop music files or folders into the window.
+
+Everything is included, so you can install it without an internet connection or administrator rights. To update, just run the newer setup file. Your settings and playlist are kept.
 
 > [!NOTE]
-> 설치 파일에 코드 서명이 없어 Windows SmartScreen 경고가 나올 수 있습니다. '추가 정보'를 누른 뒤 '실행'을 고르면 설치됩니다.
+> The setup file isn't code-signed, so Windows SmartScreen may show a warning. Choose "More info", then "Run anyway" to install.
 
-## 기능
+## Features
 
-| 가사 | 흐림을 끈 맑은 유리 |
+| Lyrics | Clear glass with blur turned off |
 | --- | --- |
-| ![앨범아트 옆에 가사가 나란히 놓인 화면](docs/showcase/media/lyrics.jpg) | ![창 뒤 풍경이 그대로 비치는 화면](docs/showcase/media/clear-glass.jpg) |
-| **납작한 창** | **설정** |
-| ![스펙트럼까지 보이는 납작한 창](docs/showcase/media/mini-spectrum.jpg) | ![유리의 투명도와 색을 고르는 설정 창](docs/showcase/media/settings.jpg) |
+| ![Lyrics shown next to the album art](docs/showcase/media/lyrics.jpg) | ![The scenery behind the window showing through](docs/showcase/media/clear-glass.jpg) |
+| **Mini window** | **Settings** |
+| ![The mini window with the spectrum showing](docs/showcase/media/mini-spectrum.jpg) | ![The settings window in English](docs/showcase/media/language.jpg) |
 
-**모양**
-- 유리는 앨범아트에서 가장 넓게 보이는 색으로 물들고, 스펙트럼은 그림에 어울리는 진하기로 색을 맞춥니다. 준비된 유리 색 4가지, 스펙트럼 색 7가지로 정해 둘 수도 있습니다.
-- 투명도, 어둡기, 색 농도, 테두리 광택, 뒤 배경 흐림을 조절합니다.
-- 버튼 하나로 납작한 창이 됩니다. 높이를 조금 키우면 스펙트럼도 보입니다.
-- 창을 끄는 동안에는 배경 흐림을, 최소화하면 그리기를 쉬어 GPU를 아낍니다.
+The app is available in English, Korean and Japanese. Some of the screenshots show it in Korean.
 
-**재생**
-- MP3, FLAC, M4A, AAC, WAV, WMA, OGG, Opus를 재생합니다.
-- 셔플, 전체 반복, 한 곡 반복을 지원합니다. 셔플에서 이전 곡을 누르면 들은 순서대로 되돌아갑니다.
-- 재생하거나 일시정지할 때, 이전·다음 곡으로 넘길 때 소리가 서서히 바뀝니다. 설정에서 끌 수 있습니다.
-- 앨범아트를 왼쪽이나 오른쪽으로 끌어 다음 곡, 이전 곡으로 넘깁니다. 끄는 동안 옆 곡의 그림과 이름이 함께 따라옵니다.
-- 파일에 들어 있는 가사를 앨범아트 옆에 보여줍니다. 글자 크기를 설정에서 작게, 보통, 크게 중에 고릅니다.
-- 앨범아트 위의 '자동 스크롤'을 켜면 가사가 곡 길이에 맞춰 저절로 넘어가, 곡이 끝날 때 끝에 닿습니다. 손으로 넘기면 그 자리에서 이어 갑니다.
-- 스펙트럼은 25Hz의 낮은 소리부터 보여줍니다.
-- 음량 옆의 작은 등 두 개가 왼쪽과 오른쪽 소리에 맞춰 따로 깜빡입니다.
-- 키보드와 헤드셋의 미디어 키로 창이 뒤에 있어도 조작합니다.
+**Appearance**
+- The glass takes on the most prominent color in the album art, and the spectrum picks matching colors at a strength that suits the picture. You can also choose from 4 preset glass colors and 7 spectrum colors.
+- Adjust transparency, darkness, tint strength, edge shine and background blur.
+- One button switches to the mini window. Make it a little taller to show the spectrum too.
+- To save GPU power, the background blur pauses while you drag the window, and drawing pauses while it's minimized.
 
-**재생목록**
-- 파일이나 폴더를 원하는 자리에 끌어다 놓아 추가합니다.
-- 여러 곡을 골라 순서를 옮기거나 목록에서 뺍니다. 음악 파일은 지우지 않습니다.
-- 곡을 추가하거나 목록의 앨범아트를 읽는 동안에는 창 버튼 왼쪽에 작은 원이 돕니다.
-- 글자를 치는 대로 목록이 추려집니다.
-- 경계선을 끌어 폭을 조절합니다. 많이 줄이면 간소한 모습으로 바뀝니다.
-- 곡이 바뀌면 지금 곡이 가운데로 옵니다. 마우스가 목록 위에 있으면 고르던 곡이 달아나지 않게 움직이지 않습니다.
-- 스크롤바는 평소에 가늘고, 마우스를 올리면 굵어집니다.
-- 기본 앱으로 정해 두면 탐색기에서 연 곡이 이미 켜진 플레이어에서 재생됩니다.
-- 기본 앱이 아니어도 탐색기에서 음악 파일을 오른쪽 클릭해 'CMP에서 재생'을 고르면 됩니다. 여러 곡을 한꺼번에 골라도 됩니다. Windows 11의 새 메뉴에서는 '추가 옵션 표시' 안에 있습니다.
+**Playback**
+- Plays MP3, FLAC, M4A, AAC, WAV, WMA, OGG and Opus.
+- Shuffle, repeat all and repeat one. Going back while shuffling retraces the songs in the order you heard them.
+- The sound fades when you play, pause or skip to another song. You can turn this off in Settings.
+- Drag the album art left or right to go to the next or previous song. The neighboring song's art and title follow along as you drag.
+- Shows lyrics stored in the file next to the album art, in small, medium or large text.
+- Turn on "Auto-scroll" above the album art and the lyrics scroll to match the length of the song, reaching the end as it finishes. If you scroll by hand, it carries on from there.
+- The spectrum shows sounds as low as 25 Hz.
+- Two small lights next to the volume blink separately with the left and right channels.
+- Media keys on your keyboard or headset work even when the window is in the background.
 
-**언어**
-- 한국어, 영어, 일본어로 나옵니다. 처음에는 윈도우 언어를 따르고, 설정의 프로그램 화면에서 바꿀 수 있습니다. 그 밖의 언어를 쓰는 윈도우에서는 영어로 나옵니다.
+**Playlist**
+- Drop files or folders exactly where you want them in the list.
+- Select several songs to move them or remove them from the list. Your music files are never deleted.
+- A small spinner appears to the left of the window buttons while songs are being added or album art is loading.
+- The list narrows down as you type.
+- Drag the divider to resize the list. Make it narrow enough and it switches to a compact view.
+- When the song changes, the list centers on it. It stays put while your mouse is over the list, so the song you were about to pick doesn't slip away.
+- The scroll bar stays thin until you point at it.
+- Set CMP as your default app, and songs opened from File Explorer play in the window that's already open.
+- Even if it isn't the default app, you can right-click music files in File Explorer and choose "Play with CMP". It works with several files at once. In the new Windows 11 menu, it's under "Show more options".
 
-## 단축키
+**Languages**
+- Available in English, Korean and Japanese. It follows your Windows language at first, and you can change it on the Program page in Settings. If Windows is in any other language, the app is shown in English.
 
-아래는 기본값이며, `Del`을 뺀 나머지는 설정에서 바꿀 수 있습니다.
+## Shortcuts
 
-| 키 | 동작 |
+These are the defaults. You can change all of them except `Del` in Settings.
+
+| Key | Action |
 | --- | --- |
-| `Space` | 재생, 일시정지 |
-| `←` `→` | 이전 곡, 다음 곡 |
-| `,` `.` | 5초 뒤로, 앞으로 |
-| `↑` `↓` | 음량 올리기, 내리기 |
-| `M` | 음소거 |
-| `Enter` | 고른 곡 재생 |
-| `S` `D` | 셔플 켜기, 끄기 |
-| `R` | 반복 바꾸기 |
-| `L` | 가사 여닫기 |
-| `Del` | 고른 곡을 목록에서 빼기 |
+| `Space` | Play, pause |
+| `←` `→` | Previous song, next song |
+| `,` `.` | Back 5 seconds, forward 5 seconds |
+| `↑` `↓` | Volume up, volume down |
+| `M` | Mute |
+| `Enter` | Play the selected song |
+| `S` `D` | Shuffle on, shuffle off |
+| `R` | Change repeat |
+| `L` | Show or hide lyrics |
+| `Del` | Remove the selected songs from the list |
 
-## 직접 빌드하기
+## Build from source
 
-.NET SDK 10 이상이 필요합니다.
+You need the .NET SDK 10 or later.
 
 ```powershell
 dotnet build src/MusicPlayer/MusicPlayer.csproj -p:Platform=x64
 ```
 
-설치 파일을 만들려면 [Inno Setup 6](https://jrsoftware.org/isinfo.php)도 필요합니다. 완성된 파일은 `artifacts/setup`에 생기고, 만들 때마다 버전 끝자리가 하나 올라갑니다.
+To create the setup file, you also need [Inno Setup 6](https://jrsoftware.org/isinfo.php). The finished file goes to `artifacts/setup`, and the last part of the version number goes up by one with each build.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools/build-setup.ps1
 ```
 
-C#과 WinUI 3로 만들었습니다. 코드는 `src/MusicPlayer`에 있습니다.
+CMP is written in C# with WinUI 3. The code is in `src/MusicPlayer`.
 
-## 라이선스
+## License
 
-CMP에는 아래 오픈소스가 들어 있습니다.
+CMP includes the following open-source software.
 
-| 이름 | 쓰는 곳 | 라이선스 |
+| Name | Used for | License |
 | --- | --- | --- |
-| [TagLib#](https://github.com/mono/taglib-sharp) | 곡 정보, 앨범아트, 가사 읽기 | LGPL 2.1 |
-| [NAudio](https://github.com/naudio/NAudio) | 소리 재생 | MIT |
-| [NVorbis](https://github.com/NVorbis/NVorbis) | OGG Vorbis 디코딩 | MIT |
-| [Concentus](https://github.com/lostromb/concentus) | Opus 디코딩 | BSD 3-Clause |
-| [Pretendard](https://github.com/orioncactus/pretendard) | 화면 글꼴 | SIL OFL 1.1 |
-| [.NET 런타임](https://github.com/dotnet/runtime), [C#/WinRT](https://github.com/microsoft/CsWinRT) | 프로그램 실행 | MIT |
-| [WebView2 SDK](https://aka.ms/webview) | WinUI 3에 딸려 옴 | BSD 3-Clause |
+| [TagLib#](https://github.com/mono/taglib-sharp) | Reading song info, album art and lyrics | LGPL 2.1 |
+| [NAudio](https://github.com/naudio/NAudio) | Audio playback | MIT |
+| [NVorbis](https://github.com/NVorbis/NVorbis) | OGG Vorbis decoding | MIT |
+| [Concentus](https://github.com/lostromb/concentus) | Opus decoding | BSD 3-Clause |
+| [Pretendard](https://github.com/orioncactus/pretendard) | Interface font | SIL OFL 1.1 |
+| [.NET runtime](https://github.com/dotnet/runtime), [C#/WinRT](https://github.com/microsoft/CsWinRT) | Running the app | MIT |
+| [WebView2 SDK](https://aka.ms/webview) | Comes with WinUI 3 | BSD 3-Clause |
 
-화면은 Microsoft 사용 조건을 따르는 Windows App SDK(WinUI 3)로 만들었습니다. 저작권 표시와 라이선스 전문은 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)에 있습니다.
+The interface is built with the Windows App SDK (WinUI 3), which is covered by Microsoft's own license terms. Copyright notices and full license texts are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
-이 저장소의 코드에는 아직 라이선스를 정하지 않았습니다.
+No license has been chosen yet for the code in this repository.
 
-화면에 나오는 곡 이름과 앨범아트의 권리는 각 권리자에게 있으며, 음악은 플레이어에 포함되지 않습니다. 가사 화면의 문구는 소개용 예시입니다.
+The song titles and album art shown in the images belong to their respective owners, and no music is included with the player. The text on the lyrics screen is sample text written for these images.
+
+## P.S.
+
+I made CMP to completely replace the music player on my own PC. There's a good chance it's playing something there right now, as you read this. So if a bug turns up, I'm probably the first one it bites.
+
+It was built around one person's taste, so you may occasionally find yourself thinking, "Why is that *there*?" There's usually no deep reason. It's just where my hand went first.
+
+If something feels awkward or you wish it did something differently, please open an [issue](../../issues). I can't promise to act on everything, but I'll give it serious thought. Even personal taste can be talked around sometimes.
