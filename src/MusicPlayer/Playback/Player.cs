@@ -10,6 +10,7 @@ public enum RepeatMode { Off, All, One }
 public sealed class Player
 {
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(50) };
+    private readonly OutputDevices _devices = new();
     private AudioEngine? _engine;
     private double _volume = 1;
     private readonly HashSet<Track> _shuffled = [];     // 셔플로 이번 차례에 이미 재생한 곡
@@ -18,7 +19,11 @@ public sealed class Player
     private readonly List<Track> _ahead = [];           // 되짚어 오며 지나온 곡. 다음 곡을 누르면 이 순서로 돌아간다
     private Track? _pick;                               // 셔플이 미리 골라 둔 다음 곡
 
-    public Player() => _timer.Tick += (_, _) => PositionChanged?.Invoke();
+    public Player()
+    {
+        _timer.Tick += (_, _) => PositionChanged?.Invoke();
+        _devices.DefaultChanged += () => _engine?.FollowDevice();
+    }
 
     public ObservableCollection<Track> Tracks { get; } = [];
     /// <summary>지금 곡의 순서. 목록이 비어 있으면 -1.</summary>
@@ -228,6 +233,7 @@ public sealed class Player
     {
         _timer.Stop();
         Unload();
+        _devices.Dispose();
     }
 
     private int NextIndex()
@@ -282,7 +288,7 @@ public sealed class Player
         if (_engine is not null) return true;
         try
         {
-            var engine = new AudioEngine(Current!.FilePath) { Volume = _volume };
+            var engine = new AudioEngine(Current!.FilePath, _devices) { Volume = _volume };
             engine.Ended += OnEnded;
             engine.Failed += e => { Select(Index); Failed?.Invoke(e.Message); };
             _engine = engine;

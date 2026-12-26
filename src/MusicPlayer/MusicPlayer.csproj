@@ -5,7 +5,7 @@
     <TargetPlatformMinVersion>10.0.22000.0</TargetPlatformMinVersion>
     <RootNamespace>MusicPlayer</RootNamespace>
     <!-- tools/build-setup.ps1이 설치 파일을 만들 때마다 끝자리를 하나 올린다. 설치 파일 이름과 설정 창의 버전도 여기서 나온다 -->
-    <Version>1.0.44</Version>
+    <Version>1.0.45</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <!-- 탐색기의 연결 프로그램 목록에 보이는 이름 -->
     <AssemblyTitle>CMP</AssemblyTitle>
