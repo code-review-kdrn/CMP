@@ -2,7 +2,7 @@
 
 **Code-review's Music Player**
 
-English · [한국어](README.ko.md) · [日本語](README.ja.md)
+<p><a href="../../"><img src="docs/showcase/media/readme/lang/en-on.svg" height="32" alt="English"></a><a href="README.ko.md"><img src="docs/showcase/media/readme/lang/ko-off.svg" height="32" alt="한국어"></a><a href="README.ja.md"><img src="docs/showcase/media/readme/lang/ja-off.svg" height="32" alt="日本語"></a></p>
 
 A Windows music player that looks like a pane of glass tinted by your album art. It plays the music files on your computer.
 

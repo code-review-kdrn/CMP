@@ -2,7 +2,7 @@
 
 **Code-review's Music Player**
 
-[English](README.md) · [한국어](README.ko.md) · 日本語
+<p><a href="../../"><img src="docs/showcase/media/readme/lang/en-off.svg" height="32" alt="English"></a><a href="README.ko.md"><img src="docs/showcase/media/readme/lang/ko-off.svg" height="32" alt="한국어"></a><a href="README.ja.md"><img src="docs/showcase/media/readme/lang/ja-on.svg" height="32" alt="日本語"></a></p>
 
 アルバムアートの色に染まる、ガラスのような Windows 用音楽プレーヤーです。パソコンにある音楽ファイルを再生します。
 
