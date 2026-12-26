@@ -214,15 +214,13 @@
             </StackPanel>
         </Grid>
 
-        <!-- 전체 곡 수와 예약한 곡. 목록이 덜 줄어들게 창 아래 여백에 걸친다 -->
-        <Grid Grid.Row="2" Height="44" Margin="24,0,11,-14" ColumnSpacing="16">
+        <!-- 예약한 곡과 전체 곡 수. 줄의 앨범아트와 시간에 좌우를 맞추고, 목록이 덜 줄어들게 창 아래 여백에 걸친다 -->
+        <Grid Grid.Row="2" Height="44" Margin="34,0,23,-14" ColumnSpacing="16">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <Rectangle Grid.ColumnSpan="2" Height="1" VerticalAlignment="Top" Fill="#38FFFFFF" />
-            <TextBlock x:Name="CountText" VerticalAlignment="Center" FontSize="13" Foreground="{StaticResource TextSoft}" />
-            <Grid x:Name="ReservedArea" Grid.Column="1" HorizontalAlignment="Right" Background="Transparent" Visibility="Collapsed">
+            <Grid x:Name="ReservedArea" HorizontalAlignment="Left" Background="Transparent" Visibility="Collapsed">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
@@ -237,6 +235,7 @@
                 <Button Grid.Column="2" Style="{StaticResource IconButton}" Width="28" Height="28" Margin="4,0,0,0" FontSize="11" Content="&#xE711;" IsTabStop="False" Click="CancelReserved_Click"
                         ToolTipService.ToolTip="{x:Bind text:Strings.CancelPlayNext}" AutomationProperties.Name="{x:Bind text:Strings.CancelPlayNext}" />
             </Grid>
+            <TextBlock x:Name="CountText" Grid.Column="1" VerticalAlignment="Center" FontSize="13" Foreground="{StaticResource TextSoft}" />
         </Grid>
     </Grid>
 </UserControl>
