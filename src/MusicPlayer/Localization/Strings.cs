@@ -111,6 +111,10 @@ public static class Strings
     public static string FromArt => In("앨범아트 색상", "Album art colors", "アルバムアートの色");
     public static string Spectrum => In("스펙트럼", "Spectrum", "スペクトラム");
     public static string SpectrumColor => In("스펙트럼 색", "Spectrum colors", "スペクトラムの色");
+    public static string MaxQuality => In("최대 퀄리티", "Maximum quality", "最高品質");
+    public static string MaxQualityHint => In("끄면 빛과 반사를 빼고 덜 자주 움직여, 느린 PC에서 더 가볍습니다",
+        "When off, hides the glow and reflection and moves less often to run lighter on slower PCs",
+        "オフにすると、光と反射をなくして動きを減らし、遅い PC でも軽くなります");
     public static string TextSize => In("글자 크기", "Text size", "文字サイズ");
     public static string Small => In("작게", "Small", "小");
     public static string Medium => In("보통", "Medium", "中");

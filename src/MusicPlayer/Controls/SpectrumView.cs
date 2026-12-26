@@ -9,40 +9,33 @@ namespace MusicPlayer.Controls;
 
 /// <summary>
 /// 재생 중 계속 움직이는 스펙트럼. 막대는 바닥선에서 위로 뻗고, 아래에는 물에 비친 듯 짧고 흐린 반사가 생긴다.
-/// 매 프레임 막대 높이만 바꾸고 그리기는 GPU(Composition)가 한다.
+/// 막대(<see cref="SpectrumBars"/>)와 둘레의 빛(<see cref="SpectrumGlow"/>)을 각각 작은 그림 한 장에 그려 GPU로 늘려 보여준다.
 /// </summary>
 public sealed partial class SpectrumView : UserControl
 {
-    private const float Pitch = 3, BarWidth = 1.5f, Rest = 0.02f;
+    private const float Pitch = 3, BarWidth = 1.5f;
     private const float FloorAt = 0.66f;        // 바닥선의 높이 비율. 그 아래가 반사 자리
     private const float FloorGap = 2;           // 막대와 반사 사이 틈
-    private const float GlowWidth = 26, GlowRest = 0.1f;
-    private const int BarsPerGlow = 2;          // 넓은 빛이 막대마다 겹치면 GPU를 많이 써서, 이웃한 막대끼리 하나를 나눠 쓴다. 셋부터는 사이가 어두워 보인다
+    private const float GlowStrength = 2, NeonGlowStrength = 3.2f;
     private const float MinMove = 0.25f;        // 막대 끝이 이보다 적게(픽셀) 움직이면 그대로 둔다
     private const double RiseSeconds = 0.025, FallSeconds = 0.13;
 
     private const int LineSteps = 12;
 
-    // 그라데이션 한 점. White는 흰색을 섞는 비율
-    private readonly record struct FadeStop(float At, byte Alpha, float White = 0);
-
-    // 위에서 아래로. 네온과 위치가 같아야 색만 바꿔 칠할 수 있다
+    // 위에서 아래로
     private static readonly FadeStop[] BarFade = [new(0, 130), new(0.35f, 240), new(1, 255)];
     private static readonly FadeStop[] NeonBarFade = [new(0, 180, 0.35f), new(0.35f, 240, 0.22f), new(1, 255)];
     private static readonly FadeStop[] MirrorFade = [new(0, 92), new(0.5f, 42), new(1, 0)];
-    // 타원의 가운데에서 가장자리로
-    private static readonly FadeStop[] GlowFade = [new(0, 70), new(0.45f, 29), new(1, 0)];
-    private static readonly FadeStop[] NeonGlowFade = [new(0, 103), new(0.45f, 44), new(1, 0)];
 
     private readonly Grid _root = new();
     private readonly Compositor _compositor;
     private readonly ContainerVisual _layer;
     private readonly SpriteVisual _line;
+    private readonly SpectrumGlow _glow;
+    private readonly SpectrumBars _bars;
     private readonly CompositionColorGradientStop[] _lineStops = new CompositionColorGradientStop[LineSteps + 1];
-    // 부수고 새로 만드는 일이 느려서, 창이 줄어 남는 것은 감춰 두었다가 다시 쓴다. 보이는 막대 수는 _level의 길이다
-    private readonly List<SpriteVisual> _bars = [], _mirrors = [], _glows = [];
     private float[] _target = [], _level = [], _shown = [];      // 목표 높이, 지금 높이, 화면에 그려 둔 높이
-    private float _minMove;
+    private float _minMove, _scale;
     private bool _resized;
     private SpectrumLook _look = new(SpectrumPalettes.All[0].Colors, false);
     private readonly FrameLoop _loop;
@@ -56,9 +49,11 @@ public sealed partial class SpectrumView : UserControl
         get => _look;
         set
         {
-            if (value.Neon == _look.Neon && value.Colors.SequenceEqual(_look.Colors)) return;
+            if (value == _look with { Colors = value.Colors } && value.Colors.SequenceEqual(_look.Colors)) return;
             _look = value;
+            _loop.Sparse = !value.Full;
             Paint();
+            Draw();
         }
     }
 
@@ -76,6 +71,10 @@ public sealed partial class SpectrumView : UserControl
             lineBrush.ColorStops.Add(_lineStops[i] = _compositor.CreateColorGradientStop((float)i / LineSteps, default));
         _line.Brush = lineBrush;
         _layer.Children.InsertAtBottom(_line);
+        _glow = new SpectrumGlow(_compositor, Pitch, BarWidth);
+        _layer.Children.InsertAtBottom(_glow.Visual);
+        _bars = new SpectrumBars(_compositor, Pitch, BarWidth);
+        _layer.Children.InsertAtTop(_bars.Visual);
         ElementCompositionPreview.SetElementChildVisual(_root, _layer);
 
         // 최대화하면 재생목록 폭이 뒤따라 정해지며 크기가 두 번 바뀐다. 배치가 다 끝난 다음 한 번만 만든다
@@ -86,6 +85,8 @@ public sealed partial class SpectrumView : UserControl
             _resized = false;
             Build();
         };
+        // 배율이 다른 모니터로 옮기면 크기는 그대로여도 픽셀에 맞춰 다시 만들어야 한다
+        Loaded += (_, _) => XamlRoot.Changed += (root, _) => { if ((float)root.RasterizationScale != _scale) Build(); };
         _loop = new FrameLoop(this, Step);
         Paint();
     }
@@ -98,8 +99,6 @@ public sealed partial class SpectrumView : UserControl
     /// <inheritdoc cref="FrameLoop.Paused" />
     public bool Paused { set => _loop.Paused = value; }
 
-    private static int Glows(int bars) => (bars + BarsPerGlow - 1) / BarsPerGlow;
-
     private void Build()
     {
         float w = (float)ActualWidth, h = (float)ActualHeight;
@@ -110,59 +109,26 @@ public sealed partial class SpectrumView : UserControl
         _line.Offset = new Vector3(0, floor, 0);
 
         int n = (int)(w / Pitch);
-        int before = _level.Length;
-        if (n != before)
+        float left = MathF.Floor((w - n * Pitch) / 2);
+        _scale = (float)XamlRoot.RasterizationScale;
+        _minMove = MinMove / floor;
+        _glow.Resize(n, left, floor, h);
+        _bars.Resize(n, left, floor, FloorGap, h, _scale);
+        if (n != _level.Length)
         {
             _target = new float[n];
             _level = new float[n];
             _shown = new float[n];
-            while (_bars.Count < n)
-            {
-                _bars.Add(AddBar(BarFade));
-                _mirrors.Add(AddBar(MirrorFade));
-            }
-            while (_glows.Count < Glows(n)) _glows.Add(AddGlow());
-            for (int i = Math.Min(n, before); i < Math.Max(n, before); i++) _bars[i].IsVisible = _mirrors[i].IsVisible = i < n;
-            for (int i = 0; i < _glows.Count; i++) _glows[i].IsVisible = i < Glows(n);
             Paint();
         }
-        _minMove = MinMove / floor;
-        float left = MathF.Floor((w - n * Pitch) / 2);
-        for (int i = 0; i < n; i++)
-        {
-            float x = left + i * Pitch;
-            _bars[i].Size = new Vector2(BarWidth, floor);
-            _bars[i].Offset = new Vector3(x, 0, 0);
-            _bars[i].CenterPoint = new Vector3(0, floor, 0);        // 바닥선을 기준으로 위로 자란다
-            _mirrors[i].Size = new Vector2(BarWidth, h - floor - FloorGap);
-            _mirrors[i].Offset = new Vector3(x, floor + FloorGap, 0);
-            SetBar(i);
-        }
-        for (int i = 0; i < Glows(n); i++)
-        {
-            // 막대 전체를 감싸는 타원. 바닥선 아래로 조금 내려와 반사도 함께 비춘다
-            float middle = left + (i * BarsPerGlow + (BarsPerGlow - 1) / 2f) * Pitch + BarWidth / 2;
-            _glows[i].Size = new Vector2(GlowWidth, floor * 1.45f);
-            _glows[i].Offset = new Vector3(middle - GlowWidth / 2, -floor * 0.15f, 0);
-            _glows[i].CenterPoint = new Vector3(0, floor * 1.15f, 0);
-            SetGlow(i);
-        }
+        Draw();
     }
 
-    private void SetBar(int i)
+    private void Draw()
     {
-        _shown[i] = _level[i];
-        _bars[i].Scale = _mirrors[i].Scale = new Vector3(1, Math.Max(_level[i], Rest), 1);
-    }
-
-    private void SetGlow(int i)
-    {
-        var bars = _shown.AsSpan(i * BarsPerGlow, Math.Min(BarsPerGlow, _shown.Length - i * BarsPerGlow));
-        float level = 0;
-        foreach (float bar in bars) level += bar / bars.Length;
-        // 낮은 막대는 빛도 옅게. 그러지 않으면 바닥에 굵은 띠가 생긴다
-        _glows[i].Scale = new Vector3(1, Math.Max(level, GlowRest), 1);
-        _glows[i].Opacity = Math.Min(1, 0.22f + level * 1.6f);
+        _level.CopyTo(_shown, 0);
+        _glow.Draw(_shown);
+        _bars.Draw(_shown);
     }
 
     private bool Step(double dt)
@@ -171,19 +137,15 @@ public sealed partial class SpectrumView : UserControl
         if (!live) Array.Clear(_target);
         float rise = (float)(1 - Math.Exp(-dt / RiseSeconds)), fall = (float)(1 - Math.Exp(-dt / FallSeconds));
         float highest = 0;
-        int moved = -1;         // 막대가 움직여 다시 맞춰야 하는 빛
+        bool moved = false;
         for (int i = 0; i < _level.Length; i++)
         {
             float gap = _target[i] - _level[i];
             _level[i] += gap * (gap > 0 ? rise : fall);
             highest = Math.Max(highest, _level[i]);
-            if (Math.Abs(_level[i] - _shown[i]) >= _minMove)
-            {
-                SetBar(i);
-                moved = i / BarsPerGlow;
-            }
-            if (moved == i / BarsPerGlow && (i % BarsPerGlow == BarsPerGlow - 1 || i == _level.Length - 1)) SetGlow(moved);
+            moved |= Math.Abs(_level[i] - _shown[i]) >= _minMove;
         }
+        if (moved) Draw();
         return live || highest >= 0.004f;
     }
 
@@ -194,42 +156,9 @@ public sealed partial class SpectrumView : UserControl
         for (int i = 0; i <= LineSteps; i++)
             _lineStops[i].Color = WithAlpha(ColorAt((float)i / LineSteps), (byte)(i is 0 or LineSteps ? 0 : 150));
 
-        for (int i = 0; i < _level.Length; i++)
-        {
-            var color = ColorAt((i + 0.5f) / _level.Length);
-            Tint(_bars[i], color, _look.Neon ? NeonBarFade : BarFade);
-            Tint(_mirrors[i], color, MirrorFade);
-        }
-        for (int i = 0; i < Glows(_level.Length); i++)
-            Tint(_glows[i], ColorAt((i + 0.5f) * BarsPerGlow / _level.Length), _look.Neon ? NeonGlowFade : GlowFade);
-    }
-
-    private SpriteVisual AddBar(FadeStop[] fade)
-    {
-        var brush = _compositor.CreateLinearGradientBrush();
-        brush.EndPoint = new Vector2(0, 1);
-        foreach (var stop in fade) brush.ColorStops.Add(_compositor.CreateColorGradientStop(stop.At, default));
-        var bar = _compositor.CreateSpriteVisual();
-        bar.Brush = brush;
-        _layer.Children.InsertAtTop(bar);
-        return bar;
-    }
-
-    // DropShadow를 쓴 LayerVisual은 색을 바꿀 때 통째로 안 그려지는 일이 있어서, 빛을 직접 그린다
-    private SpriteVisual AddGlow()
-    {
-        var brush = _compositor.CreateRadialGradientBrush();
-        foreach (var stop in GlowFade) brush.ColorStops.Add(_compositor.CreateColorGradientStop(stop.At, default));
-        var glow = _compositor.CreateSpriteVisual();
-        glow.Brush = brush;
-        _layer.Children.InsertAtBottom(glow);
-        return glow;
-    }
-
-    private static void Tint(SpriteVisual bar, Color color, FadeStop[] fade)
-    {
-        var stops = ((CompositionGradientBrush)bar.Brush).ColorStops;
-        for (int i = 0; i < fade.Length; i++) stops[i].Color = WithAlpha(Mix(color, White, fade[i].White), fade[i].Alpha);
+        _bars.Paint(ColorAt, _look.Neon ? NeonBarFade : BarFade, _look.Full ? MirrorFade : []);
+        _glow.Enabled = _look.Full;
+        _glow.Paint(ColorAt, _look.Neon ? NeonGlowStrength : GlowStrength);
     }
 
     private Color ColorAt(float x)
@@ -239,8 +168,6 @@ public sealed partial class SpectrumView : UserControl
         int k = Math.Min((int)at, colors.Length - 2);
         return Mix(colors[k], colors[k + 1], at - k);
     }
-
-    private static Color White => Color.FromArgb(255, 255, 255, 255);
 
     private static Color Mix(Color a, Color b, float t)
     {

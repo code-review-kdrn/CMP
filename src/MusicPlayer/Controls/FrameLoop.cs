@@ -10,6 +10,7 @@ namespace MusicPlayer.Controls;
 public sealed class FrameLoop
 {
     private const double MinSeconds = 0.0105;       // 95Hz까지는 매 프레임, 120Hz는 60번, 144Hz는 72번
+    private const double SparseSeconds = 0.0245;    // 60Hz는 30번, 75Hz는 37번, 120Hz는 40번, 144Hz는 36번
 
     private readonly FrameworkElement _owner;
     private readonly Func<double, bool> _step;
@@ -33,6 +34,9 @@ public sealed class FrameLoop
     /// <summary>true인 동안 그 자리에 멈춰 있다가, false가 되면 이어서 움직인다.</summary>
     public bool Paused { get; set { field = value; Update(); } }
 
+    /// <summary>true면 부하를 줄이려고 절반쯤만 움직인다.</summary>
+    public bool Sparse { get; set; }
+
     private bool Visible => _owner.Visibility == Visibility.Visible && _owner.XamlRoot is { IsHostVisible: true };
 
     private void OnRootChanged(XamlRoot sender, XamlRootChangedEventArgs e) => Update();
@@ -50,8 +54,9 @@ public sealed class FrameLoop
     private void OnRendering(object? sender, object e)
     {
         var now = ((RenderingEventArgs)e).RenderingTime;
-        double dt = _last == TimeSpan.Zero ? 1.0 / 60 : (now - _last).TotalSeconds;
-        if (dt < MinSeconds) return;
+        double least = Sparse ? SparseSeconds : MinSeconds;
+        double dt = _last == TimeSpan.Zero ? least : (now - _last).TotalSeconds;       // 첫 프레임은 건너뛰지 않는다
+        if (dt < least) return;
         _last = now;
         if (!_step(Math.Min(dt, 0.1))) Stop();
     }

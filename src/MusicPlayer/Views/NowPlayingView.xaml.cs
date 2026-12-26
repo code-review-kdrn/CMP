@@ -130,7 +130,7 @@ public sealed partial class NowPlayingView : UserControl
         BottomRow.Height = c ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
 
         Titles.Align(c ? HorizontalAlignment.Left : HorizontalAlignment.Center, c ? titleInset : 0);
-        Titles.Margin = c ? new Thickness(0) : new Thickness(0, 14, 0, 2);
+        Titles.Margin = c ? new Thickness(0) : new Thickness(0, 17, 0, -1);
         // 아래로 내려 진행 막대에 가깝게 둔다. 반사의 흐린 끝만 막대 자리에 걸친다
         Wave.Margin = c ? new Thickness(0, 16, 0, -12) : new Thickness(36, 16, 36, -12);
         Wave.Visibility = !c || height >= 260 ? Visibility.Visible : Visibility.Collapsed;

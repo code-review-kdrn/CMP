@@ -25,6 +25,7 @@ public static class SettingsCatalog
             [
                 new ChoiceSetting(s, x => x.SpectrumTone, [.. SpectrumPalettes.All.Select(p => new Choice(p.Id, p.Name())), new(SpectrumPalettes.Art, Strings.FromArt)])
                     { Label = Strings.SpectrumColor },
+                new ToggleSetting(s, x => x.SpectrumMaxQuality) { Label = Strings.MaxQuality, Description = Strings.MaxQualityHint },
             ]),
             new(Strings.Lyrics,
             [

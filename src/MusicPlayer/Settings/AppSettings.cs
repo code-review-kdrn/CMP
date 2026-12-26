@@ -37,6 +37,8 @@ public sealed class AppSettings : INotifyPropertyChanged
     // 스펙트럼
     /// <summary><see cref="Appearance.SpectrumPalettes"/>의 Id.</summary>
     public int SpectrumTone { get; set => Set(ref field, value); } = Appearance.SpectrumPalettes.Art;
+    /// <summary>스펙트럼의 모든 효과를 켠다. 느린 PC에서는 꺼서 가볍게 쓸 수 있다. <see cref="Appearance.SpectrumLook.Full"/> 참고.</summary>
+    public bool SpectrumMaxQuality { get; set => Set(ref field, value); } = true;
 
     // 재생목록
     /// <summary>재생목록에 앨범아트를 보여준다. false면 파일에서 읽지도 않는다.</summary>
