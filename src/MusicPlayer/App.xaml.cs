@@ -19,6 +19,8 @@ public partial class App : Application
         var settings = AppSettings.Load();
         Languages.Use(settings.Language);
         settings.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(AppSettings.Language)) Languages.Use(settings.Language); };
+        ExplorerMenu.ShowLanguage();       // 다시 설치했거나 윈도우 언어가 바뀌었을 수 있다
+        Languages.Changed += ExplorerMenu.ShowLanguage;
         var player = new Player();
         var theme = new Theme(settings, player);
         var library = new MusicLibrary(player, settings);

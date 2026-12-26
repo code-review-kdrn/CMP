@@ -32,6 +32,7 @@ public static class SettingsCatalog
             ]),
             new(Strings.PlaylistSection,
             [
+                new ToggleSetting(s, x => x.ShowListArt) { Label = Strings.ShowListArt, Description = Strings.ShowListArtHint },
                 new ToggleSetting(s, x => x.SmoothScroll) { Label = Strings.SmoothScroll, Description = Strings.SmoothScrollHint },
             ]),
         ]),

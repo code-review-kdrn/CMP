@@ -1,0 +1,12 @@
+# Microsoft components
+CMP installs components from Microsoft's Windows App SDK and Windows SDK. Microsoft's license terms apply to these components. The full Windows App SDK terms are at the bottom of this text, and the Windows SDK terms are at https://aka.ms/WinSDKLicenseURL
+
+# Open-source software
+CMP includes the open-source software below. The full license texts are installed in the "licenses" folder inside the installation folder.
+
+@libraries.txt
+
+The source code of TagLib# is available at https://github.com/mono/taglib-sharp. You may replace TagLibSharp.dll in the installation folder with another compatible version, and modification for that purpose and reverse engineering for debugging such modifications are permitted.
+
+# Windows App SDK license terms
+@WindowsAppSDK.txt

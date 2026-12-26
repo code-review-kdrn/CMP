@@ -1,0 +1,12 @@
+# Microsoft 구성 요소
+CMP는 Microsoft의 Windows App SDK와 Windows SDK 구성 요소를 함께 설치합니다. 이 구성 요소에는 Microsoft의 사용 조건이 적용됩니다. Windows App SDK 사용 조건은 맨 아래에 전문이 있고, Windows SDK 사용 조건은 https://aka.ms/WinSDKLicenseURL 에서 볼 수 있습니다.
+
+# 오픈소스
+CMP에는 아래 오픈소스가 들어 있습니다. 라이선스 전문은 설치 폴더의 licenses 폴더에 함께 설치됩니다.
+
+@libraries.txt
+
+TagLib#의 소스 코드는 https://github.com/mono/taglib-sharp 에서 받을 수 있습니다. 설치 폴더의 TagLibSharp.dll은 호환되는 다른 버전으로 바꿔 쓸 수 있으며, 이를 위한 수정과 디버깅 목적의 역공학을 막지 않습니다.
+
+# Windows App SDK 사용 조건 (영어 원문)
+@WindowsAppSDK.txt

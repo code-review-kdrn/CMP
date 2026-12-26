@@ -35,6 +35,8 @@ public sealed class AppSettings : INotifyPropertyChanged
     public int SpectrumTone { get; set => Set(ref field, value); } = Appearance.SpectrumPalettes.Art;
 
     // 재생목록
+    /// <summary>재생목록에 앨범아트를 보여준다. false면 파일에서 읽지도 않는다.</summary>
+    public bool ShowListArt { get; set => Set(ref field, value); } = true;
     /// <summary>바뀐 곡을 가운데로 데려올 때 스크롤되는 모습을 보여준다. false면 바로 옮긴다.</summary>
     public bool SmoothScroll { get; set => Set(ref field, value); } = true;
 
@@ -95,12 +97,23 @@ public sealed class AppSettings : INotifyPropertyChanged
 
     // ------------------------------------------------------------ 파일
 
-    private static string FilePath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MusicPlayerPC", "settings.json");
+    private static string FilePath => PathIn("CMP");
+    private static string OldFilePath => PathIn("MusicPlayerPC");      // 1.0.42까지 쓰던 곳
+
+    private static string PathIn(string folder) => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), folder, "settings.json");
 
     public static AppSettings Load()
     {
-        try { return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath)) ?? new(); }
+        try
+        {
+            if (!File.Exists(FilePath) && File.Exists(OldFilePath))
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+                File.Copy(OldFilePath, FilePath);
+            }
+            return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath)) ?? new();
+        }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { return new(); }
     }
 

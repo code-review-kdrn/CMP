@@ -18,7 +18,8 @@ namespace MusicPlayer.Settings;
 public static class FileLinks
 {
     // 설치 파일(tools/setup.iss)이 등록한 이름과 같아야 한다
-    private const string AppId = "MusicPlayerPC", AppName = "CMP";
+    internal const string AppId = "MusicPlayerPC";
+    private const string AppName = "CMP";
     private const string FrameClass = "ApplicationFrameWindow", ChooserClass = "Open With";
 
     /// <summary>연결할 수 있는 형식 (".mp3"처럼 점 포함).</summary>

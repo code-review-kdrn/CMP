@@ -9,13 +9,9 @@ namespace MusicPlayer.Library;
 
 public sealed partial class Track : INotifyPropertyChanged
 {
-    private const int ThumbnailSize = 60;
-
     private static readonly HashSet<string> Extensions =
         new(StringComparer.OrdinalIgnoreCase) { ".mp3", ".flac", ".m4a", ".aac", ".wav", ".wma", ".ogg", ".opus" };
 
-    private ImageSource? _thumbnail;
-    private bool _thumbnailWanted;
     private (string Artist, string Text)? _searchable;      // 아티스트가 없는 곡은 언어가 바뀌면 다시 만든다
     private Task<ArtColors?>? _artColors;
 
@@ -56,35 +52,16 @@ public sealed partial class Track : INotifyPropertyChanged
     // ------------------------------------------------------------ 앨범아트
     // 곡이 많아도 메모리를 적게 쓰도록 그림은 필요할 때 파일에서 읽는다
 
-    /// <summary>목록용 작은 앨범아트. 화면에 처음 보일 때 읽기 시작하고, 다 읽으면 알린다. UI 스레드에서만 읽는다.</summary>
-    public ImageSource? Thumbnail
-    {
-        get
-        {
-            if (!_thumbnailWanted)
-            {
-                _thumbnailWanted = true;
-                LoadThumbnail();
-            }
-            return _thumbnail;
-        }
-    }
+    /// <summary>목록용 작은 앨범아트. 화면에 보일 때 읽기 시작하고, 다 읽으면 알린다. UI 스레드에서만 읽는다.</summary>
+    public ImageSource? Thumbnail => Thumbnails.Get(this, () => PropertyChanged?.Invoke(this, new(nameof(Thumbnail))));
 
-    private async void LoadThumbnail()
-    {
-        using (BackgroundWork.Begin()) _thumbnail = await LoadArtAsync(ThumbnailSize);
-        if (_thumbnail is not null) PropertyChanged?.Invoke(this, new(nameof(Thumbnail)));
-    }
-
-    /// <summary>앨범아트를 읽는다. 없거나 깨졌으면 null. UI 스레드에서만 부른다.</summary>
-    /// <param name="width">화면에 보일 폭. 0이면 원본 크기.</param>
-    public async Task<ImageSource?> LoadArtAsync(int width = 0)
+    /// <summary>앨범아트를 원본 크기로 읽는다. 없거나 깨졌으면 null. UI 스레드에서만 부른다.</summary>
+    public async Task<ImageSource?> LoadArtAsync()
     {
         try
         {
             if (await ReadArtAsync() is not { } bytes) return null;
             var image = new BitmapImage();
-            if (width > 0) (image.DecodePixelType, image.DecodePixelWidth) = (DecodePixelType.Logical, width);
             using var stream = new MemoryStream(bytes).AsRandomAccessStream();
             await image.SetSourceAsync(stream);
             return image;

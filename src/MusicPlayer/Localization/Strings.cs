@@ -108,6 +108,9 @@ public static class Strings
     public static string Medium => In("보통", "Medium", "中");
     public static string Large => In("크게", "Large", "大");
     public static string PlaylistSection => In("플레이리스트", "Playlist", "再生リスト");
+    public static string ShowListArt => In("플레이리스트에 앨범아트 표시", "Show album art in the playlist", "再生リストにアルバムアートを表示");
+    public static string ShowListArtHint => In("끄면 앨범아트를 읽지 않고 빈 앨범아트 아이콘으로 보여줍니다",
+        "When off, album art isn't loaded and every song shows a blank cover icon", "オフにすると、アルバムアートを読み込まず、空のアイコンで表示します");
     public static string SmoothScroll => In("스크롤 애니메이션", "Scroll animation", "スクロールアニメーション");
     public static string SmoothScrollHint => In("끄면 곡이 바뀔 때 스르륵 넘어가지 않고 바로 그 곡을 보여줍니다",
         "When off, the list jumps straight to the new song instead of gliding to it", "オフにすると、曲が変わったときに滑らかに動かず、すぐにその曲を表示します");
@@ -153,6 +156,8 @@ public static class Strings
     public static string OpenMusicFiles => In("음악 파일을 이 플레이어로 열기", "Open music files with this player", "音楽ファイルをこのプレーヤーで開く");
     public static string OpenMusicFilesHint => In("윈도우 설정이 열려 저절로 바뀝니다. 끝날 때까지 마우스와 키보드를 쓰지 마세요",
         "Windows Settings opens and changes on its own. Don't use the mouse or keyboard until it finishes", "Windows の設定が開き、自動で変更されます。終わるまでマウスとキーボードを使わないでください");
+    // 탐색기 우클릭 메뉴. 설치할 때 쓰는 글자(tools/setup.iss의 PlayHere)와 같게 유지한다
+    public static string PlayHere => In("CMP에서 재생", "Play with CMP", "CMP で再生");
     public static string AfterInstall => In("설치한 뒤 쓸 수 있습니다", "Available after installation", "インストール後に使えます");
     public static string Linked => In("연결됨", "Linked", "設定済み");
     public static string LinkAll => In("모두 연결", "Link all", "すべて設定");

@@ -49,6 +49,7 @@ public sealed partial class PlaylistView : UserControl
         _infoTimer.Tick += (_, _) => ShowInfo();
         _searchTimer.Tick += (_, _) => Search();
         SizeChanged += (_, _) => DispatcherQueue.TryEnqueue(ChooseRows);
+        Loaded += (_, _) => { XamlRoot.Changed += (_, _) => FitArt(); FitArt(); };
         PointerEntered += (_, _) => _browsing = true;
         PointerExited += (_, _) => _browsing = false;
         PointerCanceled += (_, _) => _browsing = false;
@@ -65,6 +66,13 @@ public sealed partial class PlaylistView : UserControl
         _player = player;
         _library = library;
         _settings = settings;
+        Thumbnails.Shown = settings.ShowListArt;
+        settings.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName != nameof(AppSettings.ShowListArt)) return;
+            Thumbnails.Shown = settings.ShowListArt;
+            BuildRows();
+        };
         TrackList.ItemsSource = player.Tracks;
         player.TrackChanged += () =>
         {
@@ -205,6 +213,14 @@ public sealed partial class PlaylistView : UserControl
         TrackList.ItemTemplate = null;      // 같은 모양이어도 새로 만들게 한다
         TrackList.ItemTemplate = (DataTemplate)Resources[_simple ? "SimpleRow" : "FullRow"];
         if (middle is not null) _scroll!.Center(middle, false);
+    }
+
+    // 배율이 다른 모니터로 옮기면 앨범아트를 그 배율에 맞는 크기로 다시 읽는다
+    private void FitArt()
+    {
+        if (XamlRoot is not { } root || root.RasterizationScale == Thumbnails.Scale) return;
+        Thumbnails.Scale = root.RasterizationScale;
+        BuildRows();
     }
 
     private void ShowLanguage()

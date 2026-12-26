@@ -1,4 +1,7 @@
 using System.Runtime.InteropServices;
+using Microsoft.Win32;
+using MusicPlayer.Localization;
+using MusicPlayer.Settings;
 using Windows.Win32;
 using Windows.Win32.Foundation;
 using Windows.Win32.System.Com;
@@ -17,6 +20,20 @@ internal static class ExplorerMenu
 
     private const string ClassId = "8DEFC524-D33C-46B7-A487-52C45321F43E";      // setup.iss의 MenuClass와 같아야 한다
     private static readonly TimeSpan GiveUp = TimeSpan.FromSeconds(30);          // 탐색기가 부르지 않으면 끝낸다
+
+    /// <summary>메뉴 글자를 지금 언어로 바꾼다. 설치된 플레이어가 아니면 아무것도 하지 않는다.</summary>
+    public static void ShowLanguage()
+    {
+        // 개발 중인 빌드가 설치된 플레이어의 메뉴를 건드리지 않게 한다
+        using var server = Registry.CurrentUser.OpenSubKey($@"Software\Classes\CLSID\{{{ClassId}}}\LocalServer32");
+        if (!string.Equals(server?.GetValue(null) as string, $"\"{Environment.ProcessPath}\"", StringComparison.OrdinalIgnoreCase)) return;
+
+        foreach (string format in FileLinks.Formats)
+        {
+            using var menu = Registry.CurrentUser.OpenSubKey($@"Software\Classes\SystemFileAssociations\{format}\shell\{FileLinks.AppId}.Play", writable: true);
+            menu?.SetValue(null, Strings.PlayHere);
+        }
+    }
 
     /// <summary>탐색기가 고른 파일을 넘길 때까지 기다린다. 넘어오지 않으면 비어 있다.</summary>
     public static string[] Receive()

@@ -1,0 +1,8 @@
+TagLib# - LGPL 2.1 - © 2006-2007 Brian Nickel, © 2009-2020 Other contributors
+NAudio - MIT - © 2020 Mark Heath
+NVorbis - MIT - © 2020 Andrew Ward
+Concentus - BSD 3-Clause - © Skype Limited, Xiph.Org Foundation, CSIRO, Microsoft Corporation, Jean-Marc Valin, Gregory Maxwell, Mark Borgerding, Timothy B. Terriberry, Logan Stromberg
+Pretendard - SIL OFL 1.1 - © 2021 Kil Hyung-jin
+.NET Runtime - MIT - © .NET Foundation and Contributors
+C#/WinRT - MIT - © Microsoft Corporation
+WebView2 SDK - BSD 3-Clause - © Microsoft Corporation

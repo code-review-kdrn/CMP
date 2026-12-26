@@ -1,0 +1,12 @@
+# Microsoft のコンポーネント
+CMP は Microsoft の Windows App SDK と Windows SDK のコンポーネントを一緒にインストールします。これらには Microsoft のライセンス条項が適用されます。Windows App SDK の条項は一番下に全文があり、Windows SDK の条項は https://aka.ms/WinSDKLicenseURL で確認できます。
+
+# オープンソース
+CMP には次のオープンソースが含まれています。ライセンスの全文は、インストール先の licenses フォルダーに一緒にインストールされます。
+
+@libraries.txt
+
+TagLib# のソースコードは https://github.com/mono/taglib-sharp から入手できます。インストール先の TagLibSharp.dll は互換性のある別のバージョンに置き換えることができ、そのための改変と、改変をデバッグするためのリバースエンジニアリングを妨げません。
+
+# Windows App SDK のライセンス条項 (英語の原文)
+@WindowsAppSDK.txt
