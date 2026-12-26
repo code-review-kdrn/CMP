@@ -65,6 +65,8 @@ public static class Strings
     public static string InsertTop => In("맨 위에 넣기", "Add to top", "一番上に追加");
     public static string InsertBottom => In("맨 아래에 넣기", "Add to bottom", "一番下に追加");
     public static string InsertHere => In("여기에 넣기", "Add here", "ここに追加");
+    public static string PlayNext => In("다음 재생곡으로 예약", "Play next", "次に再生");
+    public static string CancelPlayNext => In("다음 재생곡 예약 취소", "Cancel play next", "「次に再生」を取り消す");
     public static string RemoveFromList => In("목록에서 삭제", "Remove from list", "リストから削除");
     public static string RemoveSongs(int count) => In($"{count}곡 목록에서 삭제", $"Remove {Songs(count)} from list", $"{count}曲をリストから削除");
     public static string SongCount(int count) => In($"{count}곡", Songs(count), $"{count}曲");

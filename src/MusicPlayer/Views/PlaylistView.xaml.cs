@@ -121,6 +121,12 @@ public sealed partial class PlaylistView : UserControl
         if (i >= 0) _player.Play(i);
     }
 
+    // 예약한 곡이면 취소한다. 메뉴가 열려 있는 사이 목록에서 빠졌을 수 있다
+    private void Reserve(Track track)
+    {
+        if (_player.Tracks.Contains(track)) _player.Reserved = track.IsReserved ? null : track;
+    }
+
     // ------------------------------------------------------------ 찾기
     // 보이는 목록만 추리고, 재생 순서는 원래 목록을 따른다
 
@@ -485,6 +491,13 @@ public sealed partial class PlaylistView : UserControl
 
         var play = new MenuFlyoutItem { Text = Strings.Play, Icon = new FontIcon { Glyph = "\uE768" } };
         play.Click += (_, _) => Play(track);
+        // 이미 예약한 곡이 있으면 이 곡으로 바뀐다
+        var reserve = new MenuFlyoutItem
+        {
+            Text = track.IsReserved ? Strings.CancelPlayNext : Strings.PlayNext,
+            Icon = new FontIcon { Glyph = track.IsReserved ? "\uE711" : "\uE893" },
+        };
+        reserve.Click += (_, _) => Reserve(track);
         var remove = new MenuFlyoutItem
         {
             Text = count > 1 ? Strings.RemoveSongs(count) : Strings.RemoveFromList,
@@ -492,7 +505,7 @@ public sealed partial class PlaylistView : UserControl
             KeyboardAcceleratorTextOverride = "Del",
         };
         remove.Click += (_, _) => RemoveSelected();
-        var menu = new MenuFlyout { Items = { play, remove } };
+        var menu = new MenuFlyout { Items = { play, reserve, remove } };
         if (e.TryGetPosition(TrackList, out var at)) menu.ShowAt(TrackList, at);
         else menu.ShowAt((FrameworkElement)e.OriginalSource);
     }

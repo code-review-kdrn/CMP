@@ -47,6 +47,13 @@ public sealed partial class Track : INotifyPropertyChanged
         set { if (field != value) { field = value; PropertyChanged?.Invoke(this, new(nameof(IsCurrent))); } }
     }
 
+    /// <summary>다음 재생곡으로 예약된 곡인지. Player가 정한다.</summary>
+    public bool IsReserved
+    {
+        get;
+        set { if (field != value) { field = value; PropertyChanged?.Invoke(this, new(nameof(IsReserved))); } }
+    }
+
     public event PropertyChangedEventHandler? PropertyChanged;
 
     // ------------------------------------------------------------ 앨범아트

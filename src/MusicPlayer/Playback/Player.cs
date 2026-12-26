@@ -34,6 +34,18 @@ public sealed class Player
     public bool MovedBack { get; private set; }
     public bool IsPlaying { get; private set; }
 
+    /// <summary>셔플이나 반복과 상관없이 바로 다음에 재생할 곡. 한 곡만 예약되며, 그 곡이 나오면 비워진다. 없으면 null.</summary>
+    public Track? Reserved
+    {
+        get;
+        set
+        {
+            if (field is not null) field.IsReserved = false;
+            field = value;
+            if (field is not null) field.IsReserved = true;
+        }
+    }
+
     /// <summary>모든 곡을 한 번씩 섞어서 재생한다.</summary>
     public bool Shuffle
     {
@@ -88,19 +100,21 @@ public sealed class Player
         TracksAdded?.Invoke(at);
     }
 
-    /// <summary>목록에서 뺀다. 재생 중인 곡을 빼면 그다음 곡으로 넘어가고, 다음 곡이 없으면 멈춘다.</summary>
+    /// <summary>목록에서 뺀다. 재생 중인 곡을 빼면 예약한 곡이나 그다음 곡으로 넘어가고, 다음 곡이 없으면 멈춘다.</summary>
     public void Remove(IEnumerable<Track> tracks)
     {
         var gone = tracks.ToHashSet();
         _shuffled.ExceptWith(gone);
         _heard.RemoveAll(gone.Contains);
         _ahead.RemoveAll(gone.Contains);
+        if (Reserved is not null && gone.Contains(Reserved)) Reserved = null;
         bool lost = Current is not null && gone.Contains(Current);
         int at = Tracks.Take(Index).Count(t => !gone.Contains(t));      // 지금 곡까지 빠지면 그다음 곡이 올 자리
         for (int i = Tracks.Count - 1; i >= 0; i--)
             if (gone.Contains(Tracks[i])) Tracks.RemoveAt(i);
 
         if (!lost) return;
+        if (Reserved is not null) at = Tracks.IndexOf(Reserved);
         bool end = at == Tracks.Count;
         if (end) at = Tracks.Count > 0 ? 0 : -1;
         if (IsPlaying && at >= 0 && (!end || Repeat == RepeatMode.All)) Play(at);
@@ -181,6 +195,7 @@ public sealed class Player
 
     private void Next(bool fade)
     {
+        if (Reserved is not null) { Skip(Tracks.IndexOf(Reserved), false, fade); return; }
         if (Tracks.Count == 0 || Shuffle && Retrace(_ahead, _heard, false, fade)) return;
         Skip(NextIndex(), false, fade);       // 셔플이나 맨 끝에서 처음으로 갈 때도 다음 곡이다
     }
@@ -209,6 +224,7 @@ public sealed class Player
     public Track? Peek(bool back)
     {
         if (Tracks.Count < 2) return null;
+        if (!back && Reserved is not null) return Reserved == Current ? null : Reserved;
         if (!Shuffle) return Tracks[(Index + (back ? -1 : 1) + Tracks.Count) % Tracks.Count];
         var known = (back ? _heard : _ahead).LastOrDefault(t => t != Current);
         return known ?? (back ? null : Tracks[NextIndex()]);
@@ -258,7 +274,8 @@ public sealed class Player
     // 곡이 끝나 저절로 이어질 때는 다음 곡의 첫 소리가 묻히지 않게 페이드하지 않는다
     private void OnEnded()
     {
-        if (Repeat == RepeatMode.One) Skip(Index, false, false);       // 소리가 작아지며 멈추는 동안 끝난 것이면 다시 틀지 않는다
+        if (Reserved is not null) Next(false);
+        else if (Repeat == RepeatMode.One) Skip(Index, false, false);       // 소리가 작아지며 멈추는 동안 끝난 것이면 다시 틀지 않는다
         else if (Repeat == RepeatMode.All || Shuffle || Index < Tracks.Count - 1) Next(false);
         else Select(Index);
     }
@@ -270,6 +287,7 @@ public sealed class Player
         _pick = null;
         Unload();
         var next = index >= 0 ? Tracks[index] : null;
+        if (next == Reserved && (remember || next != Current)) Reserved = null;     // 지금 곡을 한 번 더 예약해 두고 정지한 것이면 남겨 둔다
         if (remember && next != Current)
         {
             if (Index >= 0) _heard.Add(Current!);       // 목록에서 빠진 곡이면 남기지 않는다

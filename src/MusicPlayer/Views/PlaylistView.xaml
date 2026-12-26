@@ -33,7 +33,17 @@
                 </Border>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                     <TextBlock Text="{x:Bind Title}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{StaticResource TextStrong}" />
-                    <TextBlock Text="{x:Bind Artist}" FontSize="13" TextTrimming="CharacterEllipsis" Foreground="{StaticResource TextSoft}" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <!-- 다음 재생곡으로 예약한 곡 표시 -->
+                        <Border Margin="0,0,6,0" Padding="6,1" CornerRadius="4" VerticalAlignment="Center" Background="#40FFFFFF" Visibility="{x:Bind IsReserved, Mode=OneWay}">
+                            <TextBlock Text="{x:Bind text:Strings.NextTrack}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextStrong}" />
+                        </Border>
+                        <TextBlock Grid.Column="1" Text="{x:Bind Artist}" FontSize="13" TextTrimming="CharacterEllipsis" Foreground="{StaticResource TextSoft}" />
+                    </Grid>
                 </StackPanel>
                 <TextBlock Grid.Column="2" Text="{x:Bind DurationText}" Margin="0,0,8,0" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="14" Foreground="{StaticResource TextSoft}" />
                 <!-- 마우스를 올린 줄에만 시간 대신 보인다 -->
@@ -55,7 +65,17 @@
                            Fill="{StaticResource AccentBrush}" Visibility="{x:Bind IsCurrent, Mode=OneWay}" />
                 <StackPanel VerticalAlignment="Center">
                     <TextBlock Text="{x:Bind Title}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{StaticResource TextStrong}" />
-                    <TextBlock Text="{x:Bind Artist}" FontSize="11" TextTrimming="CharacterEllipsis" Foreground="{StaticResource TextSoft}" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <!-- 다음 재생곡으로 예약한 곡 표시 -->
+                        <Border Margin="0,0,6,0" Padding="4,0" CornerRadius="4" VerticalAlignment="Center" Background="#40FFFFFF" Visibility="{x:Bind IsReserved, Mode=OneWay}">
+                            <TextBlock Text="{x:Bind text:Strings.NextTrack}" FontSize="9" FontWeight="SemiBold" Foreground="{StaticResource TextStrong}" />
+                        </Border>
+                        <TextBlock Grid.Column="1" Text="{x:Bind Artist}" FontSize="11" TextTrimming="CharacterEllipsis" Foreground="{StaticResource TextSoft}" />
+                    </Grid>
                 </StackPanel>
                 <Button Grid.Column="1" Style="{StaticResource IconButton}" Width="24" Height="24" FontSize="10" Content="&#xE711;" Visibility="Collapsed" IsTabStop="False"
                         Click="RemoveRow_Click" DoubleTapped="RemoveRow_DoubleTapped"
