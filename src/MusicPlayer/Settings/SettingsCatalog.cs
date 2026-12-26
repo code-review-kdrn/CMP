@@ -1,4 +1,5 @@
 using MusicPlayer.Appearance;
+using MusicPlayer.Library;
 using MusicPlayer.Localization;
 
 namespace MusicPlayer.Settings;
@@ -34,6 +35,11 @@ public static class SettingsCatalog
             [
                 new ToggleSetting(s, x => x.ShowListArt) { Label = Strings.ShowListArt, Description = Strings.ShowListArtHint },
                 new ToggleSetting(s, x => x.SmoothScroll) { Label = Strings.SmoothScroll, Description = Strings.SmoothScrollHint },
+                // 모양을 되돌리려다 직접 맞춘 곡 순서까지 바뀌지 않게, 기본값으로 되돌리지 않는다
+                new ChoiceSetting(s, x => x.SortBy, [new(PlaylistOrder.ByArtist, Strings.ArtistName), new(PlaylistOrder.ByTitle, Strings.SongTitle)])
+                    { Label = Strings.SortBy, Description = Strings.SortByHint, KeepOnReset = true },
+                new ChoiceSetting(s, x => x.SortDirection, [new(PlaylistOrder.Ascending, Strings.Ascending), new(PlaylistOrder.Descending, Strings.Descending)])
+                    { Label = Strings.SortDirection, KeepOnReset = true },
             ]),
         ]),
         new(Strings.Playback, "\uE768",

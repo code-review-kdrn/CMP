@@ -77,6 +77,14 @@ public sealed class MusicLibrary(Player player, AppSettings settings)
         Save();
     }
 
+    /// <summary>목록 전체를 설정에서 고른 순서로 정렬한다.</summary>
+    public void Sort()
+    {
+        if (player.Tracks.Count == 0) return;       // 아직 불러오는 중이면 저장된 목록을 지우지 않는다
+        player.Reorder(PlaylistOrder.Sort(player.Tracks, settings.SortBy, settings.SortDirection));
+        Save();
+    }
+
     /// <summary>다음 실행 때 같은 곡이 골라져 있게 지금 곡을 설정에 적는다.</summary>
     public void RememberCurrent()
     {

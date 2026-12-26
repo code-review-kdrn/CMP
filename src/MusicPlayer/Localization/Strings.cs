@@ -57,6 +57,7 @@ public static class Strings
     // ------------------------------------------------------------ 재생목록
 
     public static string SearchPlaylist => In("재생목록 검색", "Search playlist", "再生リストを検索");
+    public static string SortAgain => In("설정기준으로 재정렬", "Sort again using your settings", "設定の順番で並べ替え");
     public static string NoMatch => In("찾는 곡이 없습니다", "No matching songs", "一致する曲がありません");
     public static string DropHere => In("음악 파일이나 폴더를 여기로 끌어다 놓으세요", "Drop music files or folders here", "音楽ファイルやフォルダーをここにドロップしてください");
     public static string PlaylistSongs => In("재생목록 곡", "Playlist songs", "再生リストの曲");
@@ -108,12 +109,21 @@ public static class Strings
     public static string Medium => In("보통", "Medium", "中");
     public static string Large => In("크게", "Large", "大");
     public static string PlaylistSection => In("플레이리스트", "Playlist", "再生リスト");
-    public static string ShowListArt => In("플레이리스트에 앨범아트 표시", "Show album art in the playlist", "再生リストにアルバムアートを表示");
+    public static string ShowListArt => In("앨범아트 표시", "Show album art", "アルバムアートを表示");
     public static string ShowListArtHint => In("끄면 앨범아트를 읽지 않고 빈 앨범아트 아이콘으로 보여줍니다",
         "When off, album art isn't loaded and every song shows a blank cover icon", "オフにすると、アルバムアートを読み込まず、空のアイコンで表示します");
     public static string SmoothScroll => In("스크롤 애니메이션", "Scroll animation", "スクロールアニメーション");
     public static string SmoothScrollHint => In("끄면 곡이 바뀔 때 스르륵 넘어가지 않고 바로 그 곡을 보여줍니다",
         "When off, the list jumps straight to the new song instead of gliding to it", "オフにすると、曲が変わったときに滑らかに動かず、すぐにその曲を表示します");
+    public static string SortBy => In("정렬 기준", "Sort by", "並べ替えの基準");
+    public static string SortByHint => In("바꾸면 바로 정렬합니다. 나중에 추가한 곡은 검색창 옆 버튼으로 다시 정렬합니다",
+        "Changing this sorts the list right away. Use the button next to the search box to sort songs added later",
+        "変更するとすぐに並べ替えます。後から追加した曲は、検索欄の横のボタンで並べ替えられます");
+    public static string ArtistName => In("가수명", "Artist", "アーティスト名");
+    public static string SongTitle => In("곡명", "Title", "曲名");
+    public static string SortDirection => In("정렬 방향", "Sort order", "並べ替えの方向");
+    public static string Ascending => In("오름차순", "Ascending", "昇順");
+    public static string Descending => In("내림차순", "Descending", "降順");
 
     public static string Playback => In("재생", "Playback", "再生");
     public static string Sound => In("소리", "Sound", "サウンド");

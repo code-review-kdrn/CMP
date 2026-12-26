@@ -69,9 +69,14 @@ public sealed partial class PlaylistView : UserControl
         Thumbnails.Shown = settings.ShowListArt;
         settings.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName != nameof(AppSettings.ShowListArt)) return;
-            Thumbnails.Shown = settings.ShowListArt;
-            BuildRows();
+            switch (e.PropertyName)
+            {
+                case nameof(AppSettings.ShowListArt):
+                    Thumbnails.Shown = settings.ShowListArt;
+                    BuildRows();
+                    break;
+                case nameof(AppSettings.SortBy) or nameof(AppSettings.SortDirection): Sort(); break;
+            }
         };
         TrackList.ItemsSource = player.Tracks;
         player.TrackChanged += () =>
@@ -162,10 +167,16 @@ public sealed partial class PlaylistView : UserControl
         HideInfo();
         _scroll?.Stop();
         _words = words;
-        _found = [.. _player.Tracks.Where(t => t.Matches(words))];
-        TrackList.ItemsSource = Searching ? _found : _player.Tracks;
+        ShowTracks();
         ShowHints();
         if (!Searching && _player.Current is { } track) { _jump = true; BringToCenter(track); }     // 다 찾았으면 지금 곡이 있는 곳으로 돌아간다
+    }
+
+    // 목록을 처음부터 다시 보여준다
+    private void ShowTracks()
+    {
+        _found = [.. _player.Tracks.Where(t => t.Matches(_words))];
+        TrackList.ItemsSource = Searching ? _found : _player.Tracks;
     }
 
     // 여러 곡을 넣거나 뺄 때는 한 곡씩 알려 오므로 한 번에 맞춘다
@@ -192,6 +203,21 @@ public sealed partial class PlaylistView : UserControl
             else _found.Move(at, i);
         }
         ShowHints();
+    }
+
+    // ------------------------------------------------------------ 정렬
+
+    private void Sort_Click(object sender, RoutedEventArgs e) => Sort();
+
+    // 곡마다 줄이 따로 움직이지 않게 목록을 떼어 놓고 정렬한 다음, 지금 곡이 있는 곳을 보여준다
+    private void Sort()
+    {
+        HideInfo();
+        _scroll?.Stop();
+        TrackList.ItemsSource = null;
+        _library.Sort();
+        ShowTracks();
+        if (_player.Current is { } track) { _jump = true; BringToCenter(track); }
     }
 
     // ------------------------------------------------------------ 줄 모양

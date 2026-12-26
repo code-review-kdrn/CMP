@@ -39,6 +39,9 @@ public sealed class AppSettings : INotifyPropertyChanged
     public bool ShowListArt { get; set => Set(ref field, value); } = true;
     /// <summary>바뀐 곡을 가운데로 데려올 때 스크롤되는 모습을 보여준다. false면 바로 옮긴다.</summary>
     public bool SmoothScroll { get; set => Set(ref field, value); } = true;
+    /// <summary>정렬 기준과 방향. <see cref="Library.PlaylistOrder"/>의 Id. 바꾸거나 재정렬 버튼을 누를 때만 정렬하고, 그 밖에는 직접 바꾼 순서를 그대로 둔다.</summary>
+    public int SortBy { get; set => Set(ref field, value); } = Library.PlaylistOrder.ByArtist;
+    public int SortDirection { get; set => Set(ref field, value); } = Library.PlaylistOrder.Ascending;
 
     // 창
     public bool AlwaysOnTop { get; set => Set(ref field, value); }

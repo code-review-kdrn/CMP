@@ -119,6 +119,14 @@ public sealed class Player
         void MoveOne(int from, int to) { if (from != to) Tracks.Move(from, to); }
     }
 
+    /// <summary>목록을 이 순서로 다시 늘어놓는다. 재생에는 영향이 없다.</summary>
+    /// <param name="order">지금 목록과 같은 곡들</param>
+    public void Reorder(IReadOnlyList<Track> order)
+    {
+        for (int i = 0; i < order.Count; i++)
+            if (Tracks[i] != order[i]) Tracks.Move(Tracks.IndexOf(order[i]), i);
+    }
+
     // ------------------------------------------------------------ 재생
 
     /// <summary>재생을 시작하지 않고 곡만 고른다.</summary>

@@ -159,6 +159,11 @@ public sealed class ChoiceSetting(AppSettings settings, Expression<Func<AppSetti
 {
     public Choice[] Choices { get; } = choices;
 
+    /// <summary>true면 화면을 기본값으로 되돌릴 때 이 항목은 그대로 둔다.</summary>
+    public bool KeepOnReset { get; init; }
+    public override bool CanReset => !KeepOnReset;
+    public override void Reset() { if (!KeepOnReset) base.Reset(); }
+
     /// <summary>저장된 Id가 목록에 없으면 첫 번째를 보여준다.</summary>
     public int SelectedIndex
     {
