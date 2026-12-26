@@ -12,6 +12,7 @@ public sealed partial class SettingEditorSelector : DataTemplateSelector
     public DataTemplate? Shortcut { get; set; }
     public DataTemplate? Link { get; set; }
     public DataTemplate? Info { get; set; }
+    public DataTemplate? Version { get; set; }
 
     protected override DataTemplate? SelectTemplateCore(object item) => item switch
     {
@@ -21,6 +22,7 @@ public sealed partial class SettingEditorSelector : DataTemplateSelector
         ShortcutSetting => Shortcut,
         LinkSetting => Link,
         InfoSetting => Info,
+        VersionSetting => Version,
         _ => null,
     };
 

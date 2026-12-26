@@ -11,6 +11,7 @@
     <SolidColorBrush x:Key="TextSoft" Color="#C8FFFFFF" />
     <SolidColorBrush x:Key="OnDot" Color="#FFB2F54A" />
     <SolidColorBrush x:Key="OffDot" Color="#29FFFFFF" />
+    <SolidColorBrush x:Key="UpdateDot" Color="#FFFF6A2B" />
 
     <!-- 슬라이더 색 -->
     <SolidColorBrush x:Key="SliderTrackFill" Color="#50FFFFFF" />

@@ -78,6 +78,10 @@ public sealed class AppSettings : INotifyPropertyChanged
     /// <summary>마지막으로 재생 화면에 있던 곡.</summary>
     public string? CurrentFile { get; set => Set(ref field, value); }
 
+    // 새 버전이 있다는 표시를 눌러서 지운 버전. 더 새로운 버전이 나오면 다시 표시한다
+    public string? UpdateSeenInPlayer { get; set => Set(ref field, value); }
+    public string? UpdateSeenInSettings { get; set => Set(ref field, value); }
+
     // 단축키. 무엇을 하는지는 MainWindow의 단축키 표에서 정한다.
     public Shortcut KeyPlayPause { get; set => Set(ref field, value); } = new(VirtualKey.Space);
     public Shortcut KeyPlaySelected { get; set => Set(ref field, value); } = new(VirtualKey.Enter);

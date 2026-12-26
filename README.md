@@ -97,7 +97,7 @@ You need the .NET SDK 10 or later.
 dotnet build src/MusicPlayer/MusicPlayer.csproj -p:Platform=x64
 ```
 
-To create the setup file, you also need [Inno Setup 6](https://jrsoftware.org/isinfo.php). The finished file goes to `artifacts/setup`, and the last part of the version number goes up by one with each build.
+To create the setup file, you also need [Inno Setup 6](https://jrsoftware.org/isinfo.php). The finished file goes to `artifacts/setup`, and the last part of the version number goes up by one with each build. It stops at 99, so 1.0.99 is followed by 1.1.0.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools/build-setup.ps1

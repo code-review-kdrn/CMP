@@ -101,7 +101,7 @@ public static class SettingsCatalog
                 : [new InfoSetting(Strings.AfterInstall) { Label = Strings.OpenMusicFiles }]),
             new(Strings.About,
             [
-                new InfoSetting(typeof(SettingsCatalog).Assembly.GetName().Version!.ToString(3)) { Label = Strings.Version },
+                new VersionSetting { Label = Strings.Version },
             ]),
         ]),
     ];

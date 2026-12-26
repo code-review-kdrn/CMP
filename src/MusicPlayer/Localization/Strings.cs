@@ -187,6 +187,7 @@ public static class Strings
         $"自動で変更できなかった形式があります: {formats}\n\n開いている Windows の設定で、形式ごとに CMP を選んでください。");
     public static string About => In("정보", "About", "情報");
     public static string Version => In("버전", "Version", "バージョン");
+    public static string UpdateAvailable => In("업데이트 가능", "Update available", "アップデートあり");
 
     // ------------------------------------------------------------ 색 이름
 

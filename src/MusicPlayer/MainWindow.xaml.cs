@@ -90,6 +90,8 @@ public sealed partial class MainWindow : Window
         Languages.Changed += ShowLanguage;
         ShowLanguage();
 
+        Updates.Found += ShowUpdate;
+
         // 컴퓨터를 끄거나 강제로 끝나도 남아 있게, 바뀌고 나서 잠시 뒤에 저장한다
         _saveTimer.Tick += (_, _) => SaveState();
         settings.PropertyChanged += (_, _) => SaveSoon();
@@ -110,6 +112,7 @@ public sealed partial class MainWindow : Window
         {
             await library.RestoreAsync();
             SingleInstance.Listen(files => DispatcherQueue.TryEnqueue(() => Open(files)));
+            await Updates.CheckAsync();
         };
     }
 
@@ -194,8 +197,15 @@ public sealed partial class MainWindow : Window
         UpdateLayoutMode();
     }
 
-    private void Settings_Click(object sender, RoutedEventArgs e) =>
+    private void Settings_Click(object sender, RoutedEventArgs e)
+    {
+        if (Updates.Newer is { } version) _settings.UpdateSeenInPlayer = version;
+        ShowUpdate();
         (_settingsWindow ??= new SettingsWindow(this, _settings, _theme)).Open();
+    }
+
+    private void ShowUpdate() =>
+        UpdateDot.Visibility = Updates.Newer is { } version && version != _settings.UpdateSeenInPlayer ? Visibility.Visible : Visibility.Collapsed;
 
     // ------------------------------------------------------------ 배치
 

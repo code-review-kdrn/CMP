@@ -97,7 +97,7 @@ Windows 11(64비트)에서 쓸 수 있습니다.
 dotnet build src/MusicPlayer/MusicPlayer.csproj -p:Platform=x64
 ```
 
-설치 파일을 만들려면 [Inno Setup 6](https://jrsoftware.org/isinfo.php)도 필요합니다. 완성된 파일은 `artifacts/setup`에 생기고, 만들 때마다 버전 끝자리가 하나 올라갑니다.
+설치 파일을 만들려면 [Inno Setup 6](https://jrsoftware.org/isinfo.php)도 필요합니다. 완성된 파일은 `artifacts/setup`에 생기고, 만들 때마다 버전 끝자리가 하나 올라갑니다. 끝자리는 99까지이고, 1.0.99 다음은 1.1.0입니다.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools/build-setup.ps1

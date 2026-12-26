@@ -50,6 +50,19 @@
                         <TextBlock Text="{x:Bind Text}" FontSize="13" Foreground="{StaticResource TextSoft}" />
                     </DataTemplate>
                 </settings:SettingEditorSelector.Info>
+                <settings:SettingEditorSelector.Version>
+                    <DataTemplate x:DataType="settings:VersionSetting">
+                        <StackPanel Orientation="Horizontal" Spacing="12">
+                            <Button Visibility="{x:Bind HasUpdate, Mode=OneWay}" Click="{x:Bind Open}" AutomationProperties.Name="{x:Bind text:Strings.UpdateAvailable}">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Ellipse Width="6" Height="6" VerticalAlignment="Center" Fill="{StaticResource UpdateDot}" />
+                                    <TextBlock Text="{x:Bind text:Strings.UpdateAvailable}" />
+                                </StackPanel>
+                            </Button>
+                            <TextBlock Text="{x:Bind Text}" VerticalAlignment="Center" FontSize="13" Foreground="{StaticResource TextSoft}" />
+                        </StackPanel>
+                    </DataTemplate>
+                </settings:SettingEditorSelector.Version>
             </settings:SettingEditorSelector>
 
             <DataTemplate x:Key="ItemTemplate" x:DataType="settings:SettingItem">
@@ -97,6 +110,7 @@
                     <StackPanel Orientation="Horizontal" Spacing="12" AutomationProperties.Name="{x:Bind Title}">
                         <FontIcon Glyph="{x:Bind Glyph}" FontSize="16" />
                         <TextBlock Text="{x:Bind Title}" FontSize="14" />
+                        <Ellipse Width="5" Height="5" Margin="-4,0,0,0" VerticalAlignment="Center" Fill="{StaticResource UpdateDot}" Visibility="{x:Bind ShowsUpdate, Mode=OneWay}" />
                     </StackPanel>
                 </DataTemplate>
             </ListView.ItemTemplate>

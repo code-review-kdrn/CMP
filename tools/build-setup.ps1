@@ -1,4 +1,5 @@
 ﻿# 설치 파일을 만든다. 만들 때마다 MusicPlayer.csproj의 <Version> 끝자리를 하나 올린다 (1.0.0 → 1.0.1).
+# 끝자리는 99까지만 쓰고, 그다음은 가운데 자리를 올린다 (1.0.99 → 1.1.0).
 # 사용법: powershell -ExecutionPolicy Bypass -File tools\build-setup.ps1
 # 필요한 것: .NET SDK, Inno Setup 6 (winget install JRSoftware.InnoSetup)
 $ErrorActionPreference = 'Stop'
@@ -12,7 +13,7 @@ $iscc = @("$env:LOCALAPPDATA\Programs", ${env:ProgramFiles(x86)}, $env:ProgramFi
 if (-not $iscc) { throw 'Inno Setup 6이 없습니다. winget install JRSoftware.InnoSetup 으로 설치하세요.' }
 
 $last = [version]([xml](Get-Content $project -Raw -Encoding UTF8)).SelectSingleNode('//Version').InnerText
-$version = "$($last.Major).$($last.Minor).$($last.Build + 1)"
+$version = if ($last.Build -ge 99) { "$($last.Major).$($last.Minor + 1).0" } else { "$($last.Major).$($last.Minor).$($last.Build + 1)" }
 
 if (Test-Path $build) { Remove-Item $build -Recurse -Force }    # 지난 빌드에만 있던 파일이 섞이지 않게
 dotnet publish $project -c Release -p:Platform=x64 -p:Version=$version -o $build

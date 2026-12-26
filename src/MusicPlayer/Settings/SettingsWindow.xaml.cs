@@ -51,6 +51,7 @@ public sealed partial class SettingsWindow : Window
         ApplyGlass();
         Activated += (_, e) => { if (e.WindowActivationState != WindowActivationState.Deactivated) LinkSetting.Refresh(); };
         LinkSetting.Finished += Open;
+        Updates.Found += ShowUpdate;
         Languages.Changed += () => DispatcherQueue.TryEnqueue(ShowLanguage);       // 고르고 있던 언어 목록이 닫힌 다음에 바꾼다
         ShowLanguage();
     }
@@ -109,6 +110,14 @@ public sealed partial class SettingsWindow : Window
     // 색은 플레이어를 따라가되, 글씨가 늘 읽히도록 투명도와 흐림은 따르지 않는다
     private void ApplyGlass() => Glass.Apply(_theme.Glass with { Solid = 0.85, Dim = 0.45, Blur = true });
 
+    // 새 버전을 알려 주는 화면에 점을 찍는다. 그 화면을 보고 있으면 이미 본 것이다
+    private void ShowUpdate()
+    {
+        if (Updates.Newer is not { } version) return;
+        if (AppWindow.IsVisible && PageList.SelectedItem is SettingsPage { HasVersion: true }) _settings.UpdateSeenInSettings = version;
+        foreach (var page in _pages) page.ShowsUpdate = page.HasVersion && version != _settings.UpdateSeenInSettings;
+    }
+
     // 처음 화면에 나타나야 스크롤 영역의 안쪽이 생긴다
     private void PageScroll_SizeChanged(object sender, SizeChangedEventArgs e)
     {
@@ -122,6 +131,7 @@ public sealed partial class SettingsWindow : Window
         ResetButton.Visibility = page.CanReset ? Visibility.Visible : Visibility.Collapsed;
         SectionList.ItemsSource = page.Sections;
         PageScroll.ChangeView(null, 0, null, true);
+        ShowUpdate();
     }
 
     private void Reset_Click(object sender, RoutedEventArgs e) => ((SettingsPage)PageList.SelectedItem).Reset();

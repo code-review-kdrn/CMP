@@ -6,8 +6,24 @@ using MusicPlayer.Localization;
 namespace MusicPlayer.Settings;
 
 /// <summary>설정 창 왼쪽 목록의 한 화면.</summary>
-public sealed record SettingsPage(string Title, string Glyph, SettingsSection[] Sections)
+public sealed class SettingsPage(string title, string glyph, SettingsSection[] sections) : INotifyPropertyChanged
 {
+    public string Title { get; } = title;
+    public string Glyph { get; } = glyph;
+    public SettingsSection[] Sections { get; } = sections;
+
+    /// <summary>새 버전 표시가 있는 화면인지.</summary>
+    public bool HasVersion => Sections.SelectMany(s => s.Items).Any(i => i is VersionSetting);
+
+    /// <summary>이름 옆에 새 버전이 있다는 점을 보여준다.</summary>
+    public bool ShowsUpdate
+    {
+        get;
+        set { field = value; PropertyChanged?.Invoke(this, new(nameof(ShowsUpdate))); }
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
     public bool CanReset => Sections.SelectMany(s => s.Items).Any(i => i.CanReset);
 
     public void Reset()
@@ -120,6 +136,18 @@ public sealed class LinkSetting : SettingItem
 public sealed class InfoSetting(string text) : SettingItem
 {
     public string Text { get; } = text;
+}
+
+/// <summary>지금 버전. 새 버전이 있으면 받는 곳을 여는 버튼이 함께 보인다.</summary>
+public sealed class VersionSetting : SettingItem
+{
+    public VersionSetting() => Updates.Found += NotifyChanged;
+
+    public override void Close() => Updates.Found -= NotifyChanged;
+
+    public string Text => Updates.Current.ToString(3);
+    public bool HasUpdate => Updates.Newer is not null;
+    public void Open() => Updates.OpenPage();
 }
 
 /// <summary>켬/끔.</summary>
