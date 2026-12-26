@@ -94,6 +94,20 @@ C#과 WinUI 3로 만들었습니다. 코드는 `src/MusicPlayer`에 있습니다
 
 ## 라이선스
 
-이 저장소의 코드에는 아직 라이선스를 정하지 않았습니다. 사용한 라이브러리의 라이선스는 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)에 있습니다.
+CMP에는 아래 오픈소스가 들어 있습니다.
+
+| 이름 | 쓰는 곳 | 라이선스 |
+| --- | --- | --- |
+| [TagLib#](https://github.com/mono/taglib-sharp) | 곡 정보, 앨범아트, 가사 읽기 | LGPL 2.1 |
+| [NAudio](https://github.com/naudio/NAudio) | 소리 재생 | MIT |
+| [NVorbis](https://github.com/NVorbis/NVorbis) | OGG Vorbis 디코딩 | MIT |
+| [Concentus](https://github.com/lostromb/concentus) | Opus 디코딩 | BSD 3-Clause |
+| [Pretendard](https://github.com/orioncactus/pretendard) | 화면 글꼴 | SIL OFL 1.1 |
+| [.NET 런타임](https://github.com/dotnet/runtime), [C#/WinRT](https://github.com/microsoft/CsWinRT) | 프로그램 실행 | MIT |
+| [WebView2 SDK](https://aka.ms/webview) | WinUI 3에 딸려 옴 | BSD 3-Clause |
+
+화면은 Microsoft 사용 조건을 따르는 Windows App SDK(WinUI 3)로 만들었습니다. 저작권 표시와 라이선스 전문은 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)에 있습니다.
+
+이 저장소의 코드에는 아직 라이선스를 정하지 않았습니다.
 
 화면에 나오는 곡 이름과 앨범아트의 권리는 각 권리자에게 있으며, 음악은 플레이어에 포함되지 않습니다. 가사 화면의 문구는 소개용 예시입니다.
