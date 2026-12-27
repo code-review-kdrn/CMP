@@ -45,6 +45,10 @@ Everything is included, so you can install it without an internet connection or 
 <td width="50%" valign="top"><img src="docs/showcase/media/readme/add.webp" width="100%" alt="Dropping music files between songs in the playlist"><br><b>Drop songs where you want them</b><br>Drag files or folders to the exact spot in the list.</td>
 <td width="50%" valign="top"><img src="docs/showcase/media/readme/reorder.webp" width="100%" alt="Moving several selected songs at once"><br><b>Move several songs at once</b><br>Reorder them or remove them from the list. Your music files are never deleted.</td>
 </tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/showcase/media/readme/playlists.webp" width="100%" alt="Saving the playlist under a name and loading another one"><br><b>Save and load playlists</b><br>Save the current playlist under a name and load it whenever you want to hear it.</td>
+<td width="50%" valign="top"><img src="docs/showcase/media/readme/next.webp" width="100%" alt="Right-clicking a song and choosing Play next"><br><b>Play next</b><br>Right-click a song and choose "Play next" to hear it when the current song is over.</td>
+</tr>
 </table>
 
 - **Supported formats:** MP3, FLAC, M4A, AAC, WAV, WMA, OGG, Opus
@@ -57,19 +61,28 @@ Everything is included, so you can install it without an internet connection or 
 **Appearance**
 - The glass takes on the most prominent color in the album art. You can also choose from 4 preset glass colors and 7 spectrum colors.
 - To save GPU power, the background blur pauses while you drag the window, and drawing pauses while it's minimized.
+- The full window and the mini window each remember their own size and position.
+- On a slower PC, you can turn off "Maximum quality" for the spectrum and the album art in the playlist to lighten the load.
 
 **Playback**
 - Shuffle, repeat all and repeat one. Going back while shuffling retraces the songs in the order you heard them.
 - The sound fades when you play, pause or change songs. You can turn this off in Settings.
 - Lyrics come in small, medium or large text. If you scroll by hand while "Auto-scroll" is on, it carries on from there.
+- If you switch the sound output device in Windows, playback carries on through the new one.
 
 **Playlist**
 - Drag the divider to resize the list. Make it narrow enough and it switches to a compact view.
 - When the song changes, the list centers on it. It stays put while your mouse is over the list.
+- Use the buttons above the playlist to choose files to add, or to sort the songs again by artist or title.
+- If a song's file has gone missing, CMP asks whether to remove it from the playlist.
 
 **Opening from File Explorer**
 - Set CMP as your default app, and songs opened from File Explorer play in the window that's already open.
 - Even if it isn't the default app, you can right-click music files and choose "Play with CMP". It works with several files at once. In the new Windows 11 menu, it's under "Show more options".
+
+**Backup and updates**
+- You can export your settings and playlists to a single file and restore them from it. Music files aren't included.
+- When a new version is out, a dot appears on the Settings button. Nothing is downloaded or installed automatically.
 
 **Languages**
 - CMP follows your Windows language at first, and you can change it on the Program page in Settings. If Windows is in any other language, the app is shown in English.
