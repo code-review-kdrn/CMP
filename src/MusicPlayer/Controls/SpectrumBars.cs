@@ -23,7 +23,7 @@ public sealed class SpectrumBars
     private readonly SpriteVisual _visual;
 
     private int _bars, _rows;
-    private float _floor, _gap, _height, _scale;
+    private float _floor, _gap, _height;
     private Vector128<float>[] _colors = [];
     private (float Color, float White)[] _fade = [], _mirrorFade = [];
 
@@ -53,7 +53,7 @@ public sealed class SpectrumBars
     /// <param name="scale">화면 배율. 막대 끝이 또렷하도록 실제 픽셀에 맞춰 그린다</param>
     public void Resize(int bars, float left, float floor, float gap, float height, float scale)
     {
-        (_bars, _floor, _gap, _height, _scale) = (bars, floor * scale, gap * scale, height * scale, scale);
+        (_bars, _floor, _gap, _height) = (bars, floor * scale, gap * scale, height * scale);
         _rows = (int)MathF.Ceiling(_height);
         _columns.Resize(bars, _rows);
 

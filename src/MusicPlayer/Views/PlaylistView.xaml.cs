@@ -105,13 +105,20 @@ public sealed partial class PlaylistView : UserControl
         theme.Changed += ShowAccent;
         ShowAccent();
 
-        void ShowAccent() => ((SolidColorBrush)Resources["AccentBrush"]).Color = theme.Accent;
+        void ShowAccent()
+        {
+            var accent = theme.Accent;
+            ((SolidColorBrush)Resources["AccentBrush"]).Color = accent;
+            // 파란 유리 위의 파란 표시처럼 묻히지 않게 흰색을 섞는다
+            static byte Light(byte x) => (byte)(x + (255 - x) * 0.5);
+            ((SolidColorBrush)Resources["NextBadgeBrush"]).Color = Windows.UI.Color.FromArgb(255, Light(accent.R), Light(accent.G), Light(accent.B));
+        }
     }
 
     public void ClearSelection() => TrackList.SelectedItems.Clear();
 
-    /// <summary>파일이 없는 곡은 더 옅게 보여준다.</summary>
-    public static double RowOpacity(bool current, bool missing) => (current ? 1 : 0.65) * (missing ? 0.45 : 1);
+    /// <summary>지금 곡과 예약한 다음 곡은 또렷하게, 파일이 없는 곡은 더 옅게 보여준다.</summary>
+    public static double RowOpacity(bool current, bool reserved, bool missing) => (current || reserved ? 1 : 0.65) * (missing ? 0.45 : 1);
 
     private void ShowHints()
     {
@@ -270,7 +277,15 @@ public sealed partial class PlaylistView : UserControl
 
     private void Sort_Click(object sender, RoutedEventArgs e) => Sort();
 
-    private void Sort() => Rebuild(_library.Sort);
+    private async void Sort()
+    {
+        if (_library.BeforeSort is { } reading)
+        {
+            Noticed?.Invoke(Strings.ReadingAlbums);
+            await reading;
+        }
+        Rebuild(_library.Sort);
+    }
 
     // ------------------------------------------------------------ 곡 추가와 저장된 재생목록
 
@@ -442,9 +457,10 @@ public sealed partial class PlaylistView : UserControl
     {
         _infoTimer.Stop();
         if (_hovered is not { DataContext: Track track } row) return;
-        var info = await Task.Run(() => TrackInfo.Read(track.FilePath));
+        // 업데이트하고 처음 켰으면 앨범을 아직 읽지 않은 곡일 수 있다
+        var (info, song) = await Task.Run(() => (TrackInfo.Read(track.FilePath), track.Info.Number is null ? SongInfo.Read(track.FilePath) ?? track.Info : track.Info));
         if (_hovered != row || row.DataContext != track) return;        // 읽는 사이 다른 곳으로 옮김
-        _info.Content = InfoContent(track, info);
+        _info.Content = InfoContent(song, info);
         ToolTipService.SetToolTip(row, _info);      // 줄에 붙이지 않고 열면 앱이 죽는다
         _info.IsOpen = true;
     }
@@ -457,26 +473,33 @@ public sealed partial class PlaylistView : UserControl
         _hovered = null;
     }
 
-    private static StackPanel InfoContent(Track track, TrackInfo? info)
+    private static StackPanel InfoContent(SongInfo song, TrackInfo? info)
     {
         var panel = new StackPanel { Spacing = 4 };
-        panel.Children.Add(new TextBlock { Text = Path.GetFileName(track.FilePath), FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 4) });
+        panel.Children.Add(new TextBlock { Text = Path.GetFileName(song.Path), FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 4) });
         if (info is null)
         {
             panel.Children.Add(new TextBlock { Text = Strings.CannotRead });
             return panel;
         }
-        foreach (var (name, value) in new[]
-        {
-            (Strings.Format, info.Format), (Strings.Length, track.DurationText), (Strings.Quality, info.Quality), (Strings.Bitrate, info.Bitrate), (Strings.Size, info.Size),
-        })
-        {
-            var line = new StackPanel { Orientation = Orientation.Horizontal };
-            line.Children.Add(new TextBlock { Text = name, Width = 88, Opacity = 0.7 });
-            line.Children.Add(new TextBlock { Text = value });
-            panel.Children.Add(line);
-        }
+        string number = song.Number is > 0 and var n ? song.Disc > 1 ? Strings.OnDisc(n, song.Disc) : $"{n}" : Strings.Unknown;
+        Add((Strings.SongName, song.Title), (Strings.Singer, song.Artist ?? Strings.Unknown), (Strings.Album, song.Album ?? Strings.Unknown), (Strings.TrackNumber, number));
+        panel.Children.Add(new Border { Height = 4 });       // 곡과 파일을 나눠 보이게 띄운다
+        Add((Strings.Format, info.Format), (Strings.Length, Track.Format(song.Duration)), (Strings.Quality, info.Quality), (Strings.Bitrate, info.Bitrate), (Strings.Size, info.Size));
         return panel;
+
+        void Add(params (string Name, string Value)[] lines)
+        {
+            foreach (var (name, value) in lines)
+            {
+                var line = new Grid { ColumnDefinitions = { new() { Width = new GridLength(88) }, new() } };
+                var text = new TextBlock { Text = value, TextWrapping = TextWrapping.Wrap };
+                Grid.SetColumn(text, 1);
+                line.Children.Add(new TextBlock { Text = name, Opacity = 0.7 });
+                line.Children.Add(text);
+                panel.Children.Add(line);
+            }
+        }
     }
 
     // ------------------------------------------------------------ 삭제

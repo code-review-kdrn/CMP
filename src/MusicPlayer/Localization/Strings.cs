@@ -30,13 +30,13 @@ public static class Strings
     public static string NothingToPlay => In("재생할 곡이 없습니다", "Nothing to play", "再生する曲がありません");
     public static string DropIntoWindow => In("음악 파일이나 폴더를 창에 끌어다 놓으세요", "Drop music files or folders into the window", "音楽ファイルやフォルダーをウィンドウにドロップしてください");
     public static string CannotPlay(string reason) => In($"재생할 수 없습니다: {reason}", $"Couldn't play: {reason}", $"再生できません: {reason}");
-    public static string BrokenOgg => In("OGG 파일이 깨졌습니다", "The OGG file is damaged", "OGG ファイルが壊れています");
+    public static string BrokenOgg => In("OGG 파일이 손상되었습니다", "The OGG file is damaged", "OGG ファイルが壊れています");
     public static string UnknownOgg => In("Vorbis나 Opus로 된 OGG 파일이 아닙니다", "The OGG file isn't Vorbis or Opus", "Vorbis または Opus の OGG ファイルではありません");
     // 재생하거나 추가하지 못한 까닭 (Reasons.cs)
     public static string FileMissing => In("파일을 찾을 수 없습니다", "The file can't be found", "ファイルが見つかりません");
     public static string FileInUse => In("다른 프로그램이 파일을 쓰고 있습니다", "Another program is using the file", "ほかのプログラムがファイルを使用しています");
     public static string AccessDenied => In("파일을 열 권한이 없습니다", "You don't have permission to open the file", "ファイルを開く権限がありません");
-    public static string UnsupportedFile => In("파일이 깨졌거나 지원하지 않는 형식입니다", "The file is damaged or in an unsupported format", "ファイルが壊れているか、対応していない形式です");
+    public static string UnsupportedFile => In("파일이 손상되었거나 지원하지 않는 형식입니다", "The file is damaged or in an unsupported format", "ファイルが壊れているか、対応していない形式です");
     public static string NoOutputDevice => In("소리를 낼 장치가 없습니다", "No audio output device was found", "音声の出力デバイスがありません");
     public static string OutputDeviceFailed => In("출력 장치를 쓸 수 없습니다", "The audio output device can't be used", "音声の出力デバイスを使用できません");
     public static string UnknownError(string code) => In($"알 수 없는 오류 ({code})", $"Unknown error ({code})", $"不明なエラー ({code})");
@@ -66,7 +66,8 @@ public static class Strings
     // ------------------------------------------------------------ 재생목록
 
     public static string SearchPlaylist => In("재생목록 검색", "Search playlist", "再生リストを検索");
-    public static string SortAgain => In("설정기준으로 재정렬", "Sort again using your settings", "設定の順番で並べ替え");
+    public static string SortAgain => In("설정 기준으로 재정렬", "Sort again using your settings", "設定の順番で並べ替え");
+    public static string ReadingAlbums => In("앨범 정보를 읽는 중…", "Reading album info…", "アルバム情報を読み込み中…");
     public static string NoMatch => In("찾는 곡이 없습니다", "No matching songs", "一致する曲がありません");
     public static string DropHere => In("음악 파일이나 폴더를 여기로 끌어다 놓거나\n위의 폴더 버튼을 눌러 추가하세요", "Drop music files or folders here,\nor add them with the folder button above",
         "音楽ファイルやフォルダーをここにドロップするか、\n上のフォルダーボタンから追加してください");
@@ -86,11 +87,11 @@ public static class Strings
     public static string FilesStay => In("음악 파일은 지워지지 않습니다", "Your music files won't be deleted", "音楽ファイルは削除されません");
     public static string Clear => In("비우기", "Clear", "空にする");
     public static string MissingQuestion(int count) => In(
-        $"{count}곡의 파일이 기존 경로에 없습니다. 재생목록에서 지울까요?",
+        $"{count}곡의 파일이 기존 경로에 없습니다. 재생목록에서 삭제할까요?",
         $"{Songs(count)} can't be found in the original location. Remove from the playlist?",
         $"{count}曲のファイルが元の場所に見つかりません。再生リストから削除しますか？");
     public static string AndMore(string first, int more) => more == 0 ? first : In($"{first} 외 {more}곡", $"{first} and {more} more", $"{first} ほか{more}曲");
-    public static string RemoveMissing => In("지우기", "Remove", "削除");
+    public static string RemoveMissing => In("삭제", "Remove", "削除");
     public static string KeepMissing => In("그대로 두기", "Keep", "残す");
     public static string SongCount(int count) => In($"{count}곡", Songs(count), $"{count}曲");
     public static string TotalSongs(int count) => In($"총 {count}곡", Songs(count), $"全{count}曲");
@@ -127,6 +128,11 @@ public static class Strings
     // ------------------------------------------------------------ 파일 정보
 
     public static string CannotRead => In("파일을 읽을 수 없습니다", "Couldn't read the file", "ファイルを読み取れません");
+    public static string SongName => In("제목", "Title", "タイトル");
+    public static string Singer => In("가수", "Artist", "アーティスト");
+    public static string Album => In("앨범", "Album", "アルバム");
+    public static string TrackNumber => In("트랙 번호", "Track", "トラック番号");
+    public static string OnDisc(uint number, uint disc) => In($"{number} (디스크 {disc})", $"{number} (disc {disc})", $"{number}(ディスク {disc})");
     public static string Format => In("형식", "Format", "形式");
     public static string Length => In("길이", "Length", "長さ");
     public static string Quality => In("음질", "Quality", "音質");
@@ -169,8 +175,9 @@ public static class Strings
     public static string SmoothScroll => In("스크롤 애니메이션", "Scroll animation", "スクロールアニメーション");
     public static string SmoothScrollHint => In("곡이 바뀔 때 스크롤 애니메이션이 동작합니다", "Animates scrolling when the song changes", "曲が変わるときにスクロールアニメーションが動作します");
     public static string SortBy => In("정렬 기준", "Sort by", "並べ替えの基準");
-    public static string ArtistName => In("가수명", "Artist", "アーティスト名");
+    public static string ArtistName => In("아티스트", "Artist", "アーティスト名");
     public static string SongTitle => In("곡명", "Title", "曲名");
+    public static string AlbumName => In("앨범", "Album", "アルバム名");
     public static string SortDirection => In("정렬 방향", "Sort order", "並べ替えの方向");
     public static string Ascending => In("오름차순", "Ascending", "昇順");
     public static string Descending => In("내림차순", "Descending", "降順");
@@ -203,6 +210,7 @@ public static class Strings
 
     public static string Behavior => In("동작", "Behavior", "動作");
     public static string AlwaysOnTop => In("항상 위에 표시", "Always on top", "常に手前に表示");
+    public static string ShowSongOnTaskbar => In("작업 표시줄에 곡명 표시", "Show song title on taskbar", "タスクバーに曲名を表示");
 
     public static string Program => In("프로그램", "Program", "プログラム");
     // 읽을 수 없는 언어로 되어 있어도 찾을 수 있게 영어를 함께 적는다
@@ -211,7 +219,7 @@ public static class Strings
     public static string SystemLanguage => In("윈도우 언어 따르기", "Same as Windows", "Windows の言語に合わせる");
     public static string FileLinks => In("탐색기 연결", "File associations", "ファイルの関連付け");
     public static string OpenMusicFiles => In("음악 파일을 이 플레이어로 열기", "Open music files with this player", "音楽ファイルをこのプレーヤーで開く");
-    public static string OpenMusicFilesHint => In("설정을 열고 자동으로 일괄 처리합니다", "Opens Windows Settings and changes them all automatically", "設定を開いて自動で一括処理します");
+    public static string OpenMusicFilesHint => In("윈도우 설정을 열고 자동으로 일괄 처리합니다", "Opens Windows Settings and changes them all automatically", "Windows の設定を開いて自動で一括処理します");
     // 탐색기 우클릭 메뉴. 설치할 때 쓰는 글자(tools/setup.iss의 PlayHere)와 같게 유지한다
     public static string PlayHere => In("CMP에서 재생", "Play with CMP", "CMP で再生");
     public static string AfterInstall => In("설치한 뒤 쓸 수 있습니다", "Available after installation", "インストール後に使えます");

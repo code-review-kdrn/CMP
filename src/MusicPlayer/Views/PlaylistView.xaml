@@ -5,15 +5,19 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:text="using:MusicPlayer.Localization"
     xmlns:library="using:MusicPlayer.Library"
+    xmlns:controls="using:MusicPlayer.Controls"
     xmlns:views="using:MusicPlayer.Views">
 
     <UserControl.Resources>
         <!-- 색은 테마를 따라 바뀐다 (ShowAccent) -->
         <SolidColorBrush x:Key="AccentBrush" />
 
+        <!-- 다음 재생곡으로 예약한 곡 표시의 색 -->
+        <SolidColorBrush x:Key="NextBadgeBrush" />
+
         <DataTemplate x:Key="FullRow" x:DataType="library:Track">
-            <!-- 지금 곡만 온전한 색, 나머지는 옅게 -->
-            <Grid Background="Transparent" Opacity="{x:Bind views:PlaylistView.RowOpacity(IsCurrent, IsMissing), Mode=OneWay}" Padding="10,6,4,6" ColumnSpacing="14" PointerPressed="Row_PointerPressed"
+            <!-- 지금 곡과 예약한 다음 곡만 온전한 색, 나머지는 옅게 -->
+            <Grid Background="Transparent" Opacity="{x:Bind views:PlaylistView.RowOpacity(IsCurrent, IsReserved, IsMissing), Mode=OneWay}" Padding="10,6,4,6" ColumnSpacing="14" PointerPressed="Row_PointerPressed"
                   PointerEntered="Row_PointerEntered" PointerMoved="Row_PointerMoved" PointerExited="Row_PointerExited">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
@@ -23,7 +27,8 @@
                 <!-- 지금 곡 표시. 고른 줄에 깔리는 상자의 왼쪽 바깥에 온다 -->
                 <Rectangle Width="3" Height="36" Margin="-18,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" RadiusX="1.5" RadiusY="1.5"
                            Fill="{StaticResource AccentBrush}" Visibility="{x:Bind IsCurrent, Mode=OneWay}" />
-                <Border Width="60" Height="60" CornerRadius="8" Background="#28FFFFFF">
+                <!-- 옅은 줄에서는 그림 뒤가 비치므로, 그림이 있으면 감춘다 -->
+                <Border Width="60" Height="60" CornerRadius="8" Background="#28FFFFFF" Visibility="{x:Bind HasNoThumbnail, Mode=OneWay}">
                     <FontIcon Glyph="&#xE8D6;" FontSize="22" Opacity="0.5" />
                 </Border>
                 <Border Width="60" Height="60" CornerRadius="8">
@@ -32,18 +37,15 @@
                     </Border.Background>
                 </Border>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                    <TextBlock Text="{x:Bind Title, Mode=OneWay}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{StaticResource TextStrong}" />
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <!-- 다음 재생곡으로 예약한 곡 표시 -->
-                        <Border Margin="0,0,6,0" Padding="6,1" CornerRadius="4" VerticalAlignment="Center" Background="#40FFFFFF" Visibility="{x:Bind IsReserved, Mode=OneWay}">
-                            <TextBlock Text="{x:Bind text:Strings.NextTrack}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextStrong}" />
-                        </Border>
-                        <TextBlock Grid.Column="1" Text="{x:Bind Artist, Mode=OneWay}" FontSize="13" TextTrimming="CharacterEllipsis" Foreground="{StaticResource TextSoft}" />
+                        <controls:CutBadge Margin="0,0,7,0" Inset="6,1" Fill="{StaticResource NextBadgeBrush}" Text="{x:Bind text:Strings.NextTrack}" FontSize="11" Visibility="{x:Bind IsReserved, Mode=OneWay}" />
+                        <TextBlock Grid.Column="1" Text="{x:Bind Title, Mode=OneWay}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{StaticResource TextStrong}" />
                     </Grid>
+                    <TextBlock Text="{x:Bind Artist, Mode=OneWay}" FontSize="13" TextTrimming="CharacterEllipsis" Foreground="{StaticResource TextSoft}" />
                 </StackPanel>
                 <TextBlock Grid.Column="2" Text="{x:Bind DurationText, Mode=OneWay}" Margin="0,0,8,0" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="14" Foreground="{StaticResource TextSoft}" />
                 <!-- 마우스를 올린 줄에만 시간 대신 보인다 -->
@@ -55,7 +57,7 @@
 
         <!-- 목록이 좁을 때. 앨범아트와 시간을 빼고 촘촘하게 -->
         <DataTemplate x:Key="SimpleRow" x:DataType="library:Track">
-            <Grid Background="Transparent" Opacity="{x:Bind views:PlaylistView.RowOpacity(IsCurrent, IsMissing), Mode=OneWay}" Padding="10,1,4,2" ColumnSpacing="4" PointerPressed="Row_PointerPressed"
+            <Grid Background="Transparent" Opacity="{x:Bind views:PlaylistView.RowOpacity(IsCurrent, IsReserved, IsMissing), Mode=OneWay}" Padding="10,1,4,2" ColumnSpacing="4" PointerPressed="Row_PointerPressed"
                   PointerEntered="Row_PointerEntered" PointerMoved="Row_PointerMoved" PointerExited="Row_PointerExited">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
@@ -64,18 +66,15 @@
                 <Rectangle Width="3" Height="22" Margin="-18,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" RadiusX="1.5" RadiusY="1.5"
                            Fill="{StaticResource AccentBrush}" Visibility="{x:Bind IsCurrent, Mode=OneWay}" />
                 <StackPanel VerticalAlignment="Center">
-                    <TextBlock Text="{x:Bind Title, Mode=OneWay}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{StaticResource TextStrong}" />
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <!-- 다음 재생곡으로 예약한 곡 표시 -->
-                        <Border Margin="0,0,6,0" Padding="4,0" CornerRadius="4" VerticalAlignment="Center" Background="#40FFFFFF" Visibility="{x:Bind IsReserved, Mode=OneWay}">
-                            <TextBlock Text="{x:Bind text:Strings.NextTrack}" FontSize="9" FontWeight="SemiBold" Foreground="{StaticResource TextStrong}" />
-                        </Border>
-                        <TextBlock Grid.Column="1" Text="{x:Bind Artist, Mode=OneWay}" FontSize="11" TextTrimming="CharacterEllipsis" Foreground="{StaticResource TextSoft}" />
+                        <controls:CutBadge Margin="0,0,5,0" Inset="5,1" Fill="{StaticResource NextBadgeBrush}" Text="{x:Bind text:Strings.NextTrack}" FontSize="10" Visibility="{x:Bind IsReserved, Mode=OneWay}" />
+                        <TextBlock Grid.Column="1" Text="{x:Bind Title, Mode=OneWay}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{StaticResource TextStrong}" />
                     </Grid>
+                    <TextBlock Text="{x:Bind Artist, Mode=OneWay}" FontSize="11" TextTrimming="CharacterEllipsis" Foreground="{StaticResource TextSoft}" />
                 </StackPanel>
                 <Button Grid.Column="1" Style="{StaticResource IconButton}" Width="24" Height="24" FontSize="10" Content="&#xE711;" Visibility="Collapsed" IsTabStop="False"
                         Click="RemoveRow_Click" DoubleTapped="RemoveRow_DoubleTapped"
@@ -241,9 +240,7 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <!-- 목록이 좁으면 곡 이름이 더 보이게 뺀다 (ChooseRows) -->
-                <Border x:Name="ReservedBadge" Margin="0,0,8,0" Padding="6,1" CornerRadius="4" VerticalAlignment="Center" Background="#40FFFFFF">
-                    <TextBlock Text="{x:Bind text:Strings.NextTrack}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextStrong}" />
-                </Border>
+                <controls:CutBadge x:Name="ReservedBadge" Margin="0,0,8,0" Inset="6,1" Fill="{StaticResource NextBadgeBrush}" Text="{x:Bind text:Strings.NextTrack}" FontSize="11" />
                 <TextBlock x:Name="ReservedTitle" Grid.Column="1" VerticalAlignment="Center" FontSize="13" TextTrimming="CharacterEllipsis" Foreground="{StaticResource TextStrong}" />
                 <!-- 포커스를 받으면 사라질 때 검색창으로 넘어가 단축키가 막힌다 -->
                 <Button Grid.Column="2" Style="{StaticResource IconButton}" Width="28" Height="28" Margin="4,0,0,0" FontSize="11" Content="&#xE711;" IsTabStop="False" Click="CancelReserved_Click"

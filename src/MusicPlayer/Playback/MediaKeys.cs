@@ -1,8 +1,8 @@
-using System.Runtime.InteropServices;
-using Microsoft.UI.Dispatching;
 using System.Runtime.InteropServices.WindowsRuntime;
+using Microsoft.UI.Dispatching;
 using MusicPlayer.Library;
 using MusicPlayer.Localization;
+using MusicPlayer.Windowing;
 using Windows.Media;
 using Windows.Storage.Streams;
 
@@ -17,7 +17,7 @@ public sealed class MediaKeys
 {
     private readonly Player _player;
     private readonly SystemMediaTransportControls _controls;
-    private readonly SubclassProc _onMessage;       // GC 방지용 참조
+    private readonly ClearWindow.SubclassProc _onMessage;       // GC 방지용 참조
 
     public MediaKeys(nint hwnd, Player player)
     {
@@ -29,7 +29,7 @@ public sealed class MediaKeys
         var ui = DispatcherQueue.GetForCurrentThread();
         _controls.ButtonPressed += (_, e) => { var button = e.Button; ui.TryEnqueue(() => Press(button)); };
         _onMessage = OnMessage;
-        SetWindowSubclass(hwnd, _onMessage, 2, 0);
+        ClearWindow.SetWindowSubclass(hwnd, _onMessage, 2, 0);
         player.TrackChanged += ShowTrack;
         player.StateChanged += ShowState;
         Languages.Changed += ShowTrack;     // 아티스트가 없는 곡에 쓰는 글자
@@ -64,7 +64,7 @@ public sealed class MediaKeys
             47 => SystemMediaTransportControlsButton.Pause,
             _ => null,
         };
-        if (button is null) return DefSubclassProc(hwnd, msg, w, l);
+        if (button is null) return ClearWindow.DefSubclassProc(hwnd, msg, w, l);
         Press(button.Value);
         return 1;       // 처리했으니 다른 앱에 넘기지 않는다
     }
@@ -91,9 +91,4 @@ public sealed class MediaKeys
         if (picture is not null) display.Thumbnail = RandomAccessStreamReference.CreateFromStream(picture);
         display.Update();
     }
-
-    private delegate nint SubclassProc(nint hwnd, uint msg, nint w, nint l, nuint id, nuint data);
-
-    [DllImport("comctl32.dll")] private static extern bool SetWindowSubclass(nint hwnd, SubclassProc proc, nuint id, nuint data);
-    [DllImport("comctl32.dll")] private static extern nint DefSubclassProc(nint hwnd, uint msg, nint w, nint l);
 }

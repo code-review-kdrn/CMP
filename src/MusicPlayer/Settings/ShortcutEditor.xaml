@@ -6,7 +6,7 @@
     xmlns:text="using:MusicPlayer.Localization">
 
     <StackPanel Orientation="Horizontal" Spacing="4">
-        <Button x:Name="KeyButton" Width="150" Click="Key_Click" PreviewKeyDown="Key_PreviewKeyDown" LostFocus="Key_LostFocus" />
+        <Button x:Name="KeyButton" MinWidth="150" Click="Key_Click" PreviewKeyDown="Key_PreviewKeyDown" LostFocus="Key_LostFocus" />
         <Button x:Name="ClearButton" Style="{StaticResource IconButton}" Width="32" Height="32" FontSize="12" Content="&#xE711;" Margin="0,0,-8,0"
                 Click="Clear_Click" ToolTipService.ToolTip="{x:Bind text:Strings.ClearShortcut}" />
     </StackPanel>

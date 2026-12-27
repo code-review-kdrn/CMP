@@ -10,6 +10,7 @@ public sealed class MusicLibrary(Player player, AppSettings settings, Dictionary
     private static readonly EnumerationOptions WholeFolder = new() { RecurseSubdirectories = true, IgnoreInaccessible = true };
     private readonly SemaphoreSlim _turn = new(1, 1);       // 지난 목록을 불러오는 중에 끌어다 놓아도 차례대로 처리한다
     private bool _restored;
+    private Task _checking = Task.CompletedTask;
 
     /// <summary>지난번 재생목록을 다 불러왔다.</summary>
     public event Action? Restored;
@@ -58,7 +59,9 @@ public sealed class MusicLibrary(Player player, AppSettings settings, Dictionary
     }
 
     /// <summary>목록의 파일들이 그대로 있는지 뒤에서 확인한다. 바뀐 파일은 정보를 새로 읽고, 없는 파일은 표시해 두고 <see cref="MissingFound"/>로 알린다.</summary>
-    public async Task CheckAsync()
+    public Task CheckAsync() => _checking = CheckFilesAsync();
+
+    private async Task CheckFilesAsync()
     {
         using var work = BackgroundWork.Begin();
         player.Returned -= CheckAgain;
@@ -71,12 +74,17 @@ public sealed class MusicLibrary(Player player, AppSettings settings, Dictionary
             return (gone.ToHashSet(), renewed.Where(r => r.Info is not null).ToList());
         });
         foreach (var track in tracks) track.IsMissing = missing.Contains(track);
-        foreach (var (track, info) in changed) track.Renew(info!);
-        if (changed.Count > 0)
+        bool refresh = false;
+        foreach (var (track, info) in changed)
         {
-            SaveSongs();
-            if (changed.Any(r => r.Track == player.Current)) player.Refresh();
+            bool same = track.Info.IsSameFile(info!);       // 덜 읽었던 것을 채웠을 뿐이면 화면에 보이는 것은 그대로다
+            track.Renew(info!);
+            if (same) continue;
+            track.RenewThumbnail();
+            refresh |= track == player.Current;
         }
+        if (changed.Count > 0) SaveSongs();
+        if (refresh) player.Refresh();
 
         // 그대로 두기로 했던 파일이 돌아왔으면, 다시 없어졌을 때 또 묻는다
         var kept = settings.KeptMissing.Where(f => missing.Any(t => IsSame(t.FilePath, f))).ToList();
@@ -124,21 +132,21 @@ public sealed class MusicLibrary(Player player, AppSettings settings, Dictionary
         try
         {
             var tracks = await ReadAsync(wanted);
+            // 첫 곡이 이미 목록에 있던 곡이면 그 자리에서 재생
+            var known = play && wanted.Count > 0 && IndexOf(wanted[0]) is >= 0 and var old ? player.Tracks[old] : null;
             int at = -1;
             if (tracks.Count > 0)
             {
+                // 앨범을 넣으면 실린 순서대로 들어가게 한다. 이미 있던 곡들의 순서는 그대로 둔다
+                if (settings.SortBy == PlaylistOrder.ByAlbum) tracks = PlaylistOrder.Sort(tracks, settings.SortBy, settings.SortDirection);
                 at = before is null ? -1 : player.Tracks.IndexOf(before);
                 if (at < 0) at = player.Tracks.Count;
                 player.Insert(at, tracks);
                 Save();
                 if (_restored) SaveSongs();
             }
-            if (play && wanted.Count > 0)
-            {
-                // 첫 곡이 이미 목록에 있던 곡이면 그 자리에서 재생
-                if (IndexOf(wanted[0]) is >= 0 and var known) at = known;
-                if (at >= 0) player.Play(at);
-            }
+            if (known is not null) at = player.Tracks.IndexOf(known);
+            if (play && at >= 0) player.Play(at);
             return tracks.Count;
         }
         finally { _turn.Release(); }
@@ -191,6 +199,13 @@ public sealed class MusicLibrary(Player player, AppSettings settings, Dictionary
         player.Move(tracks, gap);
         Save();
     }
+
+    /// <summary>
+    /// 정렬하기 전에 기다려야 할 일. 없으면 null.
+    /// 앨범을 읽지 않던 버전에서 업데이트하고 처음 켰으면, 뒤에서 앨범 정보를 다 읽을 때까지 앨범 순서로 정렬할 수 없다.
+    /// </summary>
+    public Task? BeforeSort => settings.SortBy == PlaylistOrder.ByAlbum && !_checking.IsCompleted
+        && player.Tracks.Any(t => t.Info.Number is null && !t.IsMissing) ? _checking : null;
 
     /// <summary>목록 전체를 설정에서 고른 순서로 정렬한다.</summary>
     public void Sort()

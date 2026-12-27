@@ -27,6 +27,7 @@ public sealed partial class MainWindow : Window
     private const double MinPlayWidth = 440, MinListWidth = 200;    // 경계선을 끌어 줄일 수 있는 한계
     private const double CompactBelow = 480;    // 창 높이가 이보다 낮으면 납작한 레이아웃
     private const double CaptionButtons = 144;  // 오른쪽 위 최소화·최대화·닫기 자리
+    private const double TitleButtonsWidth = 76;        // 납작한 창에서 그 왼쪽에 놓이는 설정과 창 바꾸기 버튼의 폭
     private const double WorkSpace = 34;        // 납작한 창에서 뒤에서 일하는 중이라는 표시가 차지하는 폭
 
     private readonly AppSettings _settings;
@@ -95,6 +96,10 @@ public sealed partial class MainWindow : Window
         Languages.Changed += ShowLanguage;
         ShowLanguage();
 
+        player.TrackChanged += ShowWindowTitle;
+        settings.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(AppSettings.ShowSongOnTaskbar)) ShowWindowTitle(); };
+        ShowWindowTitle();
+
         Updates.Found += ShowUpdate;
 
         // 컴퓨터를 끄거나 강제로 끝나도 남아 있게, 바뀌고 나서 잠시 뒤에 저장한다
@@ -112,6 +117,9 @@ public sealed partial class MainWindow : Window
             NowPlaying.Stop();
             mediaKeys.Close();
             player.Close();
+            AppSettings.FinishCopy(1000);
+            // 여기서 바로 끝낸다. 뒤에서 하던 일(새 버전 확인, 파일 확인 등)이 이 뒤에 끝나면 이미 없어진 화면을 고치려다 오류가 난다
+            Environment.Exit(0);
         };
 
         var opened = OpenFirstAsync();
@@ -206,6 +214,9 @@ public sealed partial class MainWindow : Window
         UpdateLayoutMode();
     }
 
+    // 작업 표시줄과 Alt+Tab에 보이는 이름
+    private void ShowWindowTitle() => Title = _settings.ShowSongOnTaskbar && _player.Current is { } track ? $"CMP - {track.Title}" : "CMP";
+
     private void Settings_Click(object sender, RoutedEventArgs e)
     {
         if (Updates.Newer is { } version) _settings.UpdateSeenInPlayer = version;
@@ -240,7 +251,7 @@ public sealed partial class MainWindow : Window
         // 창 버튼이 앨범아트를 가리지 않게 납작한 창에서는 최소화·최대화·닫기 옆으로 옮긴다
         TitleButtons.HorizontalAlignment = c ? HorizontalAlignment.Right : HorizontalAlignment.Left;
         TitleButtons.Margin = c ? new Thickness(0, 4, CaptionButtons, 0) : new Thickness(14, 4, 0, 0);
-        WorkRing.Margin = new Thickness(0, 4, CaptionButtons + (c ? 76 + 12 : 32), 0);
+        WorkRing.Margin = new Thickness(0, 4, CaptionButtons + (c ? TitleButtonsWidth + 12 : 32), 0);
         DragArea.Margin = c ? new Thickness(0, 0, CaptionButtons + 80, 0) : new Thickness(136, 0, 0, 0);
         Signature.Visibility = c ? Visibility.Collapsed : Visibility.Visible;      // 납작한 창에서는 곡 이름과 겹친다
         MiniButton.Content = GlassWindow.IsWindows11 ? (c ? "\uEE47" : "\uEE49") : (c ? "\uE2B4" : "\uE2B3");      // Windows 10 글꼴에는 앞의 둘이 없다
@@ -257,7 +268,7 @@ public sealed partial class MainWindow : Window
         Body.ColumnSpacing = show ? ListGap : 0;
 
         const double rim = 4;       // 창 테두리는 가리지 않는다
-        NowPlaying.SetLayout(c, w, h, artSize: h - pad * 2, titleInset: CaptionButtons + 76 + WorkSpace,
+        NowPlaying.SetLayout(c, w, h, artSize: h - pad * 2, titleInset: CaptionButtons + TitleButtonsWidth + WorkSpace,
             left: Body.Padding.Left - rim, right: show ? ListGap : Body.Padding.Right - rim);
     }
 

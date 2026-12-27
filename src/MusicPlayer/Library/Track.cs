@@ -78,7 +78,23 @@ public sealed partial class Track(SongInfo info) : INotifyPropertyChanged
     // 곡이 많아도 메모리를 적게 쓰도록 그림은 필요할 때 파일에서 읽는다
 
     /// <summary>목록용 작은 앨범아트. 화면에 보일 때 읽기 시작하고, 다 읽으면 알린다. UI 스레드에서만 읽는다.</summary>
-    public ImageSource? Thumbnail => Thumbnails.Get(this, () => PropertyChanged?.Invoke(this, new(nameof(Thumbnail))));
+    public ImageSource? Thumbnail => Thumbnails.Get(this, ThumbnailChanged);
+
+    /// <summary>작은 앨범아트가 없거나 아직 읽는 중인지. 그동안 음표를 보여준다.</summary>
+    public bool HasNoThumbnail => Thumbnail is null;
+
+    /// <summary>파일이 바뀌었으니 작은 앨범아트도 다시 읽게 한다. UI 스레드에서만 부른다.</summary>
+    public void RenewThumbnail()
+    {
+        Thumbnails.Forget(this);
+        ThumbnailChanged();
+    }
+
+    private void ThumbnailChanged()
+    {
+        PropertyChanged?.Invoke(this, new(nameof(Thumbnail)));
+        PropertyChanged?.Invoke(this, new(nameof(HasNoThumbnail)));
+    }
 
     /// <summary>앨범아트를 원본 크기로 읽는다. 없거나 깨졌으면 null. UI 스레드에서만 부른다.</summary>
     public async Task<ImageSource?> LoadArtAsync()

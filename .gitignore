@@ -14,6 +14,9 @@ __pycache__/
 # 작업 지침. SVN으로만 관리한다
 /CLAUDE.md
 
+# 유리 효과 비교용 시제품. SVN으로만 관리한다
+/prototypes/glass-compare/
+
 # 다른 버전 관리
 .svn/
 

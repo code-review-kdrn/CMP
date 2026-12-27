@@ -37,7 +37,7 @@ public static class SettingsCatalog
                 new ToggleSetting(s, x => x.ShowListArt) { Label = Strings.ShowListArt },
                 new ToggleSetting(s, x => x.SmoothScroll) { Label = Strings.SmoothScroll, Description = Strings.SmoothScrollHint },
                 // 모양을 되돌리려다 직접 맞춘 곡 순서까지 바뀌지 않게, 기본값으로 되돌리지 않는다
-                new ChoiceSetting(s, x => x.SortBy, [new(PlaylistOrder.ByArtist, Strings.ArtistName), new(PlaylistOrder.ByTitle, Strings.SongTitle)])
+                new ChoiceSetting(s, x => x.SortBy, [new(PlaylistOrder.ByArtist, Strings.ArtistName), new(PlaylistOrder.ByTitle, Strings.SongTitle), new(PlaylistOrder.ByAlbum, Strings.AlbumName)])
                     { Label = Strings.SortBy, KeepOnReset = true },
                 new ChoiceSetting(s, x => x.SortDirection, [new(PlaylistOrder.Ascending, Strings.Ascending), new(PlaylistOrder.Descending, Strings.Descending)])
                     { Label = Strings.SortDirection, KeepOnReset = true },
@@ -83,6 +83,7 @@ public static class SettingsCatalog
             new(Strings.Behavior,
             [
                 new ToggleSetting(s, x => x.AlwaysOnTop) { Label = Strings.AlwaysOnTop },
+                new ToggleSetting(s, x => x.ShowSongOnTaskbar) { Label = Strings.ShowSongOnTaskbar },
             ]),
         ]),
         new(Strings.Program, "\uE946",

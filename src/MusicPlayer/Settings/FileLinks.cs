@@ -5,7 +5,6 @@ using MusicPlayer.Library;
 using MusicPlayer.Windowing;
 using Windows.Win32;
 using Windows.Win32.Foundation;
-using Windows.Win32.System.Com;
 using Windows.Win32.UI.Accessibility;
 using Windows.Win32.UI.Shell;
 
@@ -48,22 +47,27 @@ public static partial class FileLinks
     {
         var todo = formats.Where(f => !IsLinked(f)).ToArray();
         if (todo.Length == 0) return [];
+        // 윈도우 설정 화면은 버전마다 달라 어떤 오류가 날지 다 알 수 없다. 프로그램이 꺼지지 않게 하고, 남은 형식으로 실패를 알린다
+        try { LinkInSettings(todo, linked); }
+        catch (Exception) { }
+        return todo.Where(f => !IsLinked(f)).ToArray();
+    });
 
+    private static void LinkInSettings(string[] todo, Action? linked)
+    {
         var openBefore = Windows(FrameClass).ToHashSet();
         Process.Start(new ProcessStartInfo("ms-settings:defaultapps" + (GlassWindow.IsWindows11 ? $"?registeredAppUser={AppId}" : "")) { UseShellExecute = true });
         var ui = (IUIAutomation)new CUIAutomation();
         HWND settings = GlassWindow.IsWindows11 ? default : OpenPageOn10(ui);
-        if (settings.IsNull && !GlassWindow.IsWindows11) return todo;
+        if (settings.IsNull && !GlassWindow.IsWindows11) return;
         foreach (string format in todo)
         {
             if (GlassWindow.IsWindows11 ? Link(ui, format, ref settings) : LinkOn10(ui, format, settings)) linked?.Invoke();
             else if (settings.IsNull) break;        // 화면 구성이 다른 윈도우라 나머지도 안 된다
         }
-        var left = todo.Where(f => !IsLinked(f)).ToArray();
         // 이번에 열린 설정 창이면 닫는다. 남은 형식이 있으면 직접 고를 수 있게 둔다
-        if (left.Length == 0 && !openBefore.Contains(settings)) PInvoke.PostMessage(settings, PInvoke.WM_CLOSE, default, default);
-        return left;
-    });
+        if (todo.All(IsLinked) && !openBefore.Contains(settings)) PInvoke.PostMessage(settings, PInvoke.WM_CLOSE, default, default);
+    }
 
     private static bool Link(IUIAutomation ui, string format, ref HWND settings)
     {

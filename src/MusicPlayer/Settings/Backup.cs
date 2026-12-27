@@ -80,7 +80,9 @@ public static class Backup
     /// </summary>
     public static void Restore(Saved saved)
     {
-        List<(string Path, byte[] Data)> files = [(AppSettings.PathOf(SettingsFile), saved.Settings)];
+        // 쓰고 있던 옛 사본이 가져온 것을 덮지 않게 먼저 기다리고, 사본도 함께 바꾼다
+        AppSettings.FinishCopy();
+        List<(string Path, byte[] Data)> files = [(AppSettings.FilePath, saved.Settings), (AppSettings.CopyPath, saved.Settings)];
         // 백업에 재생목록이 없으면 지금 있는 것을 지우지 않고 둔다
         if (saved.Playlists is { } playlists) files.Add((AppSettings.PathOf(PlaylistsFile), playlists));
         var undo = new Stack<Action>();
@@ -90,7 +92,7 @@ public static class Backup
             foreach (var (path, data) in files)
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-                File.WriteAllBytes(path + ".new", data);
+                AppSettings.WriteBytes(path + ".new", data, true);
                 if (File.Exists(path)) File.Copy(path, path + ".old", true);      // 잘된 뒤에도 남겨 둔다. 다음에 가져올 때 덮어쓴다
                 else File.Delete(path + ".old");
             }

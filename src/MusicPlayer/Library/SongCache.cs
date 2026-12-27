@@ -9,7 +9,9 @@ namespace MusicPlayer.Library;
 /// </summary>
 public static class SongCache
 {
-    private const int Version = 1;      // 태그를 읽는 방법이 바뀌면 올린다. 그러면 모두 새로 읽는다
+    // 태그를 읽는 방법이 바뀌면 올린다. 그러면 켤 때 모두 새로 읽느라 기다리게 되므로, 읽는 것이 늘기만 하면
+    // 올리지 않고 SongInfo.IsStale이 덜 읽은 곡을 가려 뒤에서 채우게 한다
+    private const int Version = 1;
     private static readonly string FilePath = AppSettings.PathOf("songs.json");
     private static Task s_saving = Task.CompletedTask;
 

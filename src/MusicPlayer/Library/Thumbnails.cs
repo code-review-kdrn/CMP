@@ -57,6 +57,12 @@ public static class Thumbnails
         return null;
     }
 
+    /// <summary>이 곡의 그림을 버린다. 다음에 보일 때 파일에서 다시 읽는다.</summary>
+    public static void Forget(Track track)
+    {
+        if (s_entries.Remove(track, out var known)) s_order.Remove(known);
+    }
+
     private static void Clear()
     {
         s_entries.Clear();
