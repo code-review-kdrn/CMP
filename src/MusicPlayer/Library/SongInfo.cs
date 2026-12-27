@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace MusicPlayer.Library;
 
 /// <summary>파일에서 읽은 곡 정보. <see cref="SongCache"/>에 그대로 저장된다.</summary>
@@ -43,6 +45,22 @@ public sealed record SongInfo(string Path, string Title, string? Artist, TimeSpa
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
         }
     }
+
+    /// <summary>다른 프로그램이 파일을 쓰고 있어 지금은 읽을 수 없는지. 이때도 소리는 날 수 있다.</summary>
+    public static bool IsBusy(string path)
+    {
+        try
+        {
+            using var file = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+            return false;
+        }
+        catch (IOException e) when ((uint)e.HResult is 0x80070020 or 0x80070021) { return true; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+    }
+
+    /// <summary>파일에서 읽은 적이 있는지. <see cref="Unread"/>면 false.</summary>
+    [JsonIgnore]
+    public bool IsRead => Modified != default;
 
     /// <summary>같은 내용의 파일에서 읽은 정보인지.</summary>
     public bool IsSameFile(SongInfo other) => (Size, Modified) == (other.Size, other.Modified);

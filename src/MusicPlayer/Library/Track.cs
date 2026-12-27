@@ -16,6 +16,8 @@ public sealed partial class Track(SongInfo info) : INotifyPropertyChanged
     private Task<ArtColors?>? _artColors;
 
     public SongInfo Info { get; private set; } = info;
+    /// <summary>파일을 다시 읽은 횟수. 화면은 이것이 달라졌으면 같은 곡이라도 앨범아트와 가사를 새로 읽는다.</summary>
+    public int Version { get; private set; }
     public string FilePath => Info.Path;
     public string Title => Info.Title;
     /// <summary>파일에 적힌 아티스트. 없으면 null.</summary>
@@ -29,7 +31,9 @@ public sealed partial class Track(SongInfo info) : INotifyPropertyChanged
     public void Renew(SongInfo info)
     {
         Info = info;
+        Version++;
         _searchable = null;
+        _artColors = null;
         PropertyChanged?.Invoke(this, new(nameof(Title)));
         PropertyChanged?.Invoke(this, new(nameof(Artist)));
         PropertyChanged?.Invoke(this, new(nameof(DurationText)));

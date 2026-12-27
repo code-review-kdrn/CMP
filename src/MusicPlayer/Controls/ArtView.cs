@@ -141,6 +141,9 @@ public sealed partial class ArtView : UserControl
         Settle();
     }
 
+    /// <summary>같은 곡의 그림이 바뀌었다. 넘어가거나 끌리는 중이어도 움직임은 그대로 두고 그림만 바꾼다.</summary>
+    public void Replace(ImageSource? art) => _front.Art = art;
+
     /// <summary>옆으로 넘기며 바꾼다. 넘어가는 중에 또 부르면 그 자리에서 이어서 넘긴다.</summary>
     /// <param name="back">true면 왼쪽에서, false면 오른쪽에서 들어온다.</param>
     public void Slide(ImageSource? art, bool back)

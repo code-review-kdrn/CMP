@@ -165,7 +165,7 @@ public sealed class Player
             if (Tracks[i] != order[i]) Tracks.Move(Tracks.IndexOf(order[i]), i);
     }
 
-    /// <summary>지금 곡의 제목이나 길이가 바뀌었으니 화면에 다시 보이게 한다.</summary>
+    /// <summary>지금 곡의 파일을 다시 읽었으니 화면에 다시 보이게 한다.</summary>
     public void Refresh() => TrackChanged?.Invoke();
 
     // ------------------------------------------------------------ 재생

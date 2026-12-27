@@ -77,11 +77,12 @@ public sealed class MediaKeys
         Track? track = _player.Current;
         _controls.IsEnabled = track is not null;
         if (track is null) return;
+        int version = track.Version;
         var art = await track.ReadArtAsync();
         // Windows가 다른 프로세스에서 읽으므로 복제할 수 있는 스트림이어야 한다
         InMemoryRandomAccessStream? picture = null;
         if (art is not null) await (picture = new()).WriteAsync(art.AsBuffer());
-        if (track != _player.Current) return;       // 기다리는 사이 곡이 바뀜
+        if (track != _player.Current || track.Version != version) return;       // 기다리는 사이 곡이 바뀌었거나 파일을 다시 읽음
 
         var display = _controls.DisplayUpdater;
         display.ClearAll();

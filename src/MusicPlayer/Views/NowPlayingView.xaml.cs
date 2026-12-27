@@ -29,14 +29,18 @@ public sealed partial class NowPlayingView : UserControl
     private Player _player = null!;
     private AppSettings _settings = null!;
     private bool _syncing = true;       // 코드가 슬라이더 값을 바꾸는 중 (이벤트 무시)
+    private (Track? Track, int? Version) _shown;        // 마지막으로 보이게 한 곡과, 그때의 Track.Version
     private Track? _artTrack;           // 지금 앨범아트와 이름이 보이는 곡
+    private int? _artVersion;
     private Exception? _error;          // 지금 곡을 재생하지 못한 까닭. 가수 자리에 보여준다
     private (Track Track, ImageSource? Art)? _peeked;       // 앨범아트를 끄는 동안 옆에 미리 보인 곡
     private Track? _grabbed;            // 재생 위치 손잡이를 잡고 있는 동안, 잡았을 때의 곡
     private bool _endWanted;            // 손잡이를 곡의 끝에 대고 있음. 놓을 때 옮긴다
 
     private Track? _lyricsTrack;        // 가사가 있는지 확인을 마친 곡
-    private bool _hasLyrics;
+    private int? _lyricsVersion;
+    private string? _lyrics;
+    private bool HasLyrics => _lyrics is not null;
     private bool _compact;
     private double _roomLeft, _roomRight;
     private double _open, _openFrom;    // 가사가 열린 정도. 0이면 앨범아트만, 1이면 다 열림
@@ -85,7 +89,7 @@ public sealed partial class NowPlayingView : UserControl
 
         Languages.Changed += ShowLanguage;
 
-        LyricsPanel.Progress = () => _hasLyrics && _lyricsTrack is { } track && track == player.Current && track.Duration > TimeSpan.Zero
+        LyricsPanel.Progress = () => HasLyrics && _lyricsTrack is { } track && track == player.Current && track.Duration > TimeSpan.Zero
             ? player.Position / track.Duration : null;
         ShowLyricsSize();
         ShowAutoScroll();
@@ -190,8 +194,13 @@ public sealed partial class NowPlayingView : UserControl
     private void ShowTrack()
     {
         var t = _player.Current;
-        _endWanted = false;
-        _error = null;
+        bool renewed = t is not null && t == _shown.Track && t.Version != _shown.Version;
+        _shown = (t, t?.Version);
+        if (!renewed)       // 파일을 다시 읽었을 뿐이면 재생하지 못한 까닭을 지우지 않는다
+        {
+            _endWanted = false;
+            _error = null;
+        }
         TotalText.Text = t?.DurationText ?? "";
         SeekSlider.IsEnabled = Art.IsHitTestVisible = t is not null;
         ShowPosition();
@@ -201,12 +210,22 @@ public sealed partial class NowPlayingView : UserControl
 
     private async void ShowArt(Track? track)
     {
-        if (track == _artTrack) { Art.Settle(); ShowTitle(); return; }       // 끌어서 넘겼는데 같은 곡이 다시 나왔다
+        bool same = track == _artTrack;
+        int? version = track?.Version;
+        if (same)       // 끌어서 넘겼는데 같은 곡이 다시 나왔거나, 파일이 바뀌어 다시 읽었다
+        {
+            Art.Settle();
+            ShowTitle();
+            if (version == _artVersion) return;
+        }
         bool back = _player.MovedBack;
         // 끌면서 이미 보인 그림이면 기다리지 않아, 놓은 자리에서 멈칫하지 않고 이어진다
         var art = track is null ? null : _peeked is { } peeked && peeked.Track == track ? peeked.Art : await track.LoadArtAsync();
-        _peeked = null;
-        if (track != _player.Current || track == _artTrack) return;     // 기다리는 사이 곡이 바뀌었으면 버린다
+        if (!same) _peeked = null;
+        // 기다리는 사이 곡이 바뀌었거나 파일을 다시 읽었으면 버린다
+        if (track != _player.Current || track?.Version != version || same != (track == _artTrack)) return;
+        _artVersion = version;
+        if (same) { Art.Replace(art); return; }
         if (track is null || _artTrack is null) Art.Show(art);
         else Art.Slide(art, back);
         _artTrack = track;
@@ -232,14 +251,17 @@ public sealed partial class NowPlayingView : UserControl
 
     private async void ShowLyrics(Track? track)
     {
-        if (track is not null && track == _lyricsTrack) return;
+        int? version = track?.Version;
+        if (track is not null && track == _lyricsTrack && version == _lyricsVersion) return;
         bool back = _player.MovedBack;
         string? lyrics = track is null ? null : await track.ReadLyricsAsync();
-        if (track != _player.Current) return;       // 기다리는 사이 곡이 바뀌었으면 버린다
-        bool first = _lyricsTrack is null;
-        bool open = !_compact && _open > 0 && _hasLyrics && _system.AnimationsEnabled;      // 보이던 가사가 있으면 앨범아트처럼 넘긴다
+        if (track != _player.Current || track?.Version != version) return;       // 기다리는 사이 곡이 바뀌었거나 파일을 다시 읽었으면 버린다
+        bool first = _lyricsTrack is null, same = track is not null && track == _lyricsTrack;
+        _lyricsVersion = version;
+        if (same && lyrics == _lyrics) return;      // 읽던 자리를 그대로 둔다
+        bool open = !same && !_compact && _open > 0 && HasLyrics && _system.AnimationsEnabled;      // 보이던 가사가 있으면 앨범아트처럼 넘긴다
         _lyricsTrack = track;
-        _hasLyrics = lyrics is not null;
+        _lyrics = lyrics;
         if (lyrics is not null) LyricsPanel.Show(lyrics, open ? back : null);      // 없는 곡이면 닫히는 동안 앞 곡의 가사가 옅어진다
         ShowLyricsState(!first);
     }
@@ -247,9 +269,9 @@ public sealed partial class NowPlayingView : UserControl
     // 가사가 없는 곡에서는 잠시 닫혔다가, 있는 곡이 나오면 다시 열린다
     private void ShowLyricsState(bool smooth)
     {
-        bool on = _hasLyrics && _settings.ShowLyrics;
+        bool on = HasLyrics && _settings.ShowLyrics;
         LyricsButton.IsChecked = on;
-        LyricsButton.IsEnabled = _hasLyrics;
+        LyricsButton.IsEnabled = HasLyrics;
         ShowLyricsLabel();
         LyricsPanel.IsHitTestVisible = AutoScrollBar.IsHitTestVisible = on;
 
@@ -280,8 +302,8 @@ public sealed partial class NowPlayingView : UserControl
     // 꺼진 버튼에는 툴팁이 뜨지 않으므로 버튼을 감싼 자리에 붙인다
     private void ShowLyricsLabel()
     {
-        LyricsButton.SetLabel(!_hasLyrics ? Strings.NoLyrics : _settings.ShowLyrics ? Strings.HideLyrics : Strings.ShowLyrics);
-        ToolTipService.SetToolTip(LyricsArea, _hasLyrics ? null : Strings.NoLyrics);
+        LyricsButton.SetLabel(!HasLyrics ? Strings.NoLyrics : _settings.ShowLyrics ? Strings.HideLyrics : Strings.ShowLyrics);
+        ToolTipService.SetToolTip(LyricsArea, HasLyrics ? null : Strings.NoLyrics);
     }
 
     private void MoveArt(object? sender, object e)
@@ -311,7 +333,7 @@ public sealed partial class NowPlayingView : UserControl
     public void ToggleLyrics()
     {
         if (_compact) return;
-        if (_hasLyrics) _settings.ShowLyrics = !_settings.ShowLyrics;
+        if (HasLyrics) _settings.ShowLyrics = !_settings.ShowLyrics;
         else Noticed?.Invoke(Strings.NoLyricsNotice);
     }
 

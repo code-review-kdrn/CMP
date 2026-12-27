@@ -69,6 +69,8 @@ public sealed partial class MainWindow : Window
         Missing.Attach(library, Playlist);
         NowPlaying.Noticed += ShowNotice;
         Playlist.Noticed += ShowNotice;
+        library.Renewed += () => ShowNotice(Strings.MetadataRenewed);
+        player.StateChanged += async () => await library.CheckCurrentAsync();
         Playlist.AddRequested += ChooseFiles;
         _noticeTimer.Tick += (_, _) => { _noticeTimer.Stop(); Notice.Hide(); };
 

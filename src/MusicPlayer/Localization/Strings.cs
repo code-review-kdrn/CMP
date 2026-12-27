@@ -24,6 +24,7 @@ public static class Strings
     public static string NothingAdded => In("새로 추가할 음악 파일이 없습니다", "No new music files to add", "新しく追加できる音楽ファイルがありません");
     public static string CannotAdd(string reason) => In($"추가할 수 없습니다: {reason}", $"Couldn't add: {reason}", $"追加できません: {reason}");
     public static string NoLyricsNotice => In("가사가 없는 곡입니다", "This song has no lyrics", "歌詞のない曲です");
+    public static string MetadataRenewed => In("메타데이터 변경이 감지되어 반영되었습니다", "Metadata changes were detected and applied", "メタデータの変更を検出し、反映しました");
 
     // ------------------------------------------------------------ 재생 화면
 

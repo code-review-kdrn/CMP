@@ -11,12 +11,16 @@ public sealed class MusicLibrary(Player player, AppSettings settings, Dictionary
     private readonly SemaphoreSlim _turn = new(1, 1);       // 지난 목록을 불러오는 중에 끌어다 놓아도 차례대로 처리한다
     private bool _restored;
     private Task _checking = Task.CompletedTask;
+    private Track? _looking;        // CheckCurrentAsync가 보고 있는 곡
 
     /// <summary>지난번 재생목록을 다 불러왔다.</summary>
     public event Action? Restored;
 
     /// <summary>목록에 있는 파일들을 확인했다. 파일이 없어, 목록에서 지울지 물어볼 곡을 준다. 없으면 비어 있다.</summary>
     public event Action<List<Track>>? MissingFound;
+
+    /// <summary>재생하는 곡의 파일이 바뀌어 있어 새 정보로 고쳤다.</summary>
+    public event Action? Renewed;
 
     /// <summary>지난 목록의 곡 정보가 모두 저장되어 있는지. 그러면 <see cref="RestoreAsync"/>가 기다리지 않고 바로 끝난다.</summary>
     public bool Ready { get; } = settings.Files.All(songs.ContainsKey);
@@ -74,22 +78,66 @@ public sealed class MusicLibrary(Player player, AppSettings settings, Dictionary
             return (gone.ToHashSet(), renewed.Where(r => r.Info is not null).ToList());
         });
         foreach (var track in tracks) track.IsMissing = missing.Contains(track);
-        bool refresh = false;
+        bool refresh = false, notify = false;
         foreach (var (track, info) in changed)
         {
-            bool same = track.Info.IsSameFile(info!);       // 덜 읽었던 것을 채웠을 뿐이면 화면에 보이는 것은 그대로다
+            bool same = track.Info.IsSameFile(info!), read = track.Info.IsRead;     // 덜 읽었던 것을 채웠을 뿐이면 화면에 보이는 것은 그대로다
             track.Renew(info!);
             if (same) continue;
             track.RenewThumbnail();
-            refresh |= track == player.Current;
+            if (track != player.Current) continue;
+            refresh = true;
+            notify = read && player.IsPlaying;
         }
         if (changed.Count > 0) SaveSongs();
         if (refresh) player.Refresh();
+        if (notify) Renewed?.Invoke();
 
         // 그대로 두기로 했던 파일이 돌아왔으면, 다시 없어졌을 때 또 묻는다
         var kept = settings.KeptMissing.Where(f => missing.Any(t => IsSame(t.FilePath, f))).ToList();
         if (kept.Count < settings.KeptMissing.Count) settings.KeptMissing = kept;
         MissingFound?.Invoke([.. player.Tracks.Where(t => missing.Contains(t) && !kept.Exists(f => IsSame(t.FilePath, f)))]);
+    }
+
+    /// <summary>
+    /// 지금 곡의 파일이 읽은 뒤로 바뀌었는지 뒤에서 보고, 바뀌었으면 새로 읽어 <see cref="Renewed"/>로 알린다. 곡을 재생할 때마다 부른다.
+    /// 다른 프로그램이 파일을 쓰고 있으면 끝나기를 기다렸다가 읽는다. 그동안 앨범아트와 가사도 읽지 못했을 것이므로 바뀌지 않았어도 다시 읽게 한다.
+    /// </summary>
+    public async Task CheckCurrentAsync()
+    {
+        const int Tries = 30;       // 1초마다. 동기화 프로그램이 큰 파일을 올리는 동안은 기다려 준다
+        if (player.Current is not { } track || track == _looking) return;
+        _looking = track;
+        try
+        {
+            bool waited = false;
+            for (int i = 0; i < Tries; i++)
+            {
+                var (info, busy) = await Task.Run(() =>
+                {
+                    var read = waited || track.Info.IsStale ? SongInfo.Read(track.FilePath) : null;
+                    return (read, read is null && SongInfo.IsBusy(track.FilePath));
+                });
+                if (track != player.Current) return;
+                if (busy)
+                {
+                    waited = true;
+                    await Task.Delay(1000);
+                    if (track != player.Current) return;
+                    continue;
+                }
+                if (info is null) return;
+                bool changed = !track.Info.IsSameFile(info), read = track.Info.IsRead;
+                if (!changed && !waited) return;        // 그사이 CheckAsync가 먼저 고쳤다
+                track.Renew(info);
+                track.RenewThumbnail();
+                if (changed && _restored) SaveSongs();
+                player.Refresh();
+                if (changed && read) Renewed?.Invoke();
+                return;
+            }
+        }
+        finally { if (_looking == track) _looking = null; }
     }
 
     // 없던 파일이 재생됐다. 뽑혀 있던 드라이브를 꽂은 것이면 다른 곡들도 돌아왔을 테니 모두 다시 본다

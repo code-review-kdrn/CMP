@@ -37,10 +37,10 @@ OutputDir={#Output}
 OutputBaseFilename={#Name}-Setup-{#AppVersion}
 ; 관리자 권한 없이 사용자 폴더에 설치한다
 PrivilegesRequired=lowest
-DefaultDirName={localappdata}\Programs\{#Folder}
-; 1.0.42까지는 Id를 폴더 이름으로 썼다. 업데이트할 때 옛 폴더를 따라가지 않고 새 폴더에 설치한다
+; 새로 설치할 때는 폴더를 고르게 하고, 업데이트할 때는 묻지 않고 설치된 폴더를 따른다 (DefaultDir, ShouldSkipPage)
+DefaultDirName={code:DefaultDir}
 UsePreviousAppDir=no
-DisableDirPage=yes
+DisableDirPage=no
 DisableProgramGroupPage=yes
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
@@ -75,6 +75,20 @@ ja.WelcomeFontName=Yu Gothic UI
 [Messages]
 en.SetupWindowTitle=%1 Setup
 ko.SetupWindowTitle=%1 설치
+en.WizardSelectDir=Choose a folder
+ko.WizardSelectDir=설치할 폴더
+ja.WizardSelectDir=インストール先のフォルダー
+en.SelectDirDesc=Where should {#Name} be installed?
+ko.SelectDirDesc={#Name}를 어디에 설치할지 고르세요.
+ja.SelectDirDesc={#Name} のインストール先を選んでください。
+en.SelectDirLabel3={#Name} will be installed in this folder.
+ko.SelectDirLabel3={#Name}를 아래 폴더에 설치합니다.
+ja.SelectDirLabel3={#Name} を次のフォルダーにインストールします。
+en.SelectDirBrowseLabel=To use a different folder, click Browse.
+ko.SelectDirBrowseLabel=다른 폴더에 설치하려면 찾아보기를 누르세요.
+ja.SelectDirBrowseLabel=別のフォルダーにインストールするには「参照」を押してください。
+ko.InvalidDrive=고른 드라이브나 네트워크 폴더가 없거나 열 수 없습니다. 다른 폴더를 고르세요.
+ko.DirExists=이미 있는 폴더입니다.%n%n%1%n%n이 폴더에 설치하시겠습니까?
 en.WizardReady=Install {#Name}
 ko.WizardReady={#Name} 설치
 ja.WizardReady={#Name} のインストール
@@ -159,6 +173,9 @@ ja.Updated={#Name} をアップデートしました
 en.Agree=By choosing "%1", you agree to the Microsoft license terms above.
 ko.Agree='%1'를 누르면 위 Microsoft 사용 조건에 동의하는 것입니다.
 ja.Agree=「%1」を押すと、上記の Microsoft のライセンス条項に同意したことになります。
+en.NoAccess={#Name} can't be installed in this folder because it requires administrator rights or is read-only.%n%n%1%n%nChoose a different folder.
+ko.NoAccess=관리자 권한이 필요하거나 쓸 수 없는 폴더라서 {#Name}를 설치할 수 없습니다.%n%n%1%n%n다른 폴더를 고르세요.
+ja.NoAccess=管理者権限が必要、または書き込みできないフォルダーのため、{#Name} をインストールできません。%n%n%1%n%n別のフォルダーを選んでください。
 en.StillRunning={#Name} is running.%nClose the player, then click OK.
 ko.StillRunning={#Name}가 켜져 있습니다.%n플레이어를 닫은 다음 확인을 누르세요.
 ja.StillRunning={#Name} が起動しています。%nプレーヤーを閉じてから OK を押してください。
@@ -232,12 +249,27 @@ Filename: "{app}\{#Exe}"; Description: "{cm:LaunchProgram,{#Name}}"; Flags: nowa
 [Code]
 var
   InstalledVersion: String;     // 이미 설치된 버전. 새로 설치하는 것이면 비어 있다
+  InstalledDir: String;         // 이미 설치된 폴더. 새로 설치하거나 폴더가 없어졌으면 비어 있다
 
 function InitializeSetup(): Boolean;
+var
+  Key: String;
 begin
-  if not RegQueryStringValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{{#AppGuid}}_is1', 'DisplayVersion', InstalledVersion) then
+  Key := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{{#AppGuid}}_is1';
+  if not RegQueryStringValue(HKCU, Key, 'DisplayVersion', InstalledVersion) then
     InstalledVersion := '';
+  if not RegQueryStringValue(HKCU, Key, 'Inno Setup: App Path', InstalledDir) or not DirExists(InstalledDir) then
+    InstalledDir := '';
   Result := True;
+end;
+
+// 1.0.42까지는 Id를 폴더 이름으로 썼다. 그 폴더는 따라가지 않고 새 이름의 폴더에 설치한다
+function DefaultDir(Param: String): String;
+begin
+  if (InstalledDir <> '') and (CompareText(InstalledDir, ExpandConstant('{localappdata}\Programs\{#Id}')) <> 0) then
+    Result := InstalledDir
+  else
+    Result := ExpandConstant('{localappdata}\Programs\{#Folder}');
 end;
 
 function IsNewInstall(): Boolean;
@@ -314,14 +346,35 @@ begin
   Agree.Parent := WizardForm.ReadyPage;
   Agree.AutoSize := False;
   Agree.WordWrap := True;
-  WizardForm.ReadyMemo.Visible := False;
   WizardForm.TasksList.Parent := WizardForm.ReadyPage;
   WizardForm.FilenameLabel.Visible := False;
 end;
 
 function ShouldSkipPage(PageID: Integer): Boolean;
 begin
-  Result := PageID = wpSelectTasks;     // 할 일 목록은 설치 전 화면으로 옮겼다
+  Result := (PageID = wpSelectTasks)     // 할 일 목록은 설치 전 화면으로 옮겼다
+    or ((PageID = wpSelectDir) and (InstalledDir <> ''));     // 업데이트로 폴더를 옮기면 옛 폴더에 파일이 남는다
+end;
+
+// 관리자 권한 없이 설치하므로 Program Files 같은 곳은 쓸 수 없다. 이미 있는 가장 가까운 폴더에 임시 폴더를 만들어 본다
+function CanWrite(Dir: String): Boolean;
+var
+  Probe: String;
+begin
+  while (Dir <> '') and not DirExists(Dir) and (ExtractFileDir(Dir) <> Dir) do
+    Dir := ExtractFileDir(Dir);
+  Result := True;
+  if (Dir = '') or not DirExists(Dir) then Exit;     // 잘못된 경로와 없는 드라이브는 Inno Setup이 알린다
+  Probe := GenerateUniqueName(Dir, '.tmp');
+  Result := CreateDir(Probe);
+  if Result then RemoveDir(Probe);
+end;
+
+function NextButtonClick(CurPageID: Integer): Boolean;
+begin
+  Result := (CurPageID <> wpSelectDir) or CanWrite(WizardDirValue());
+  if not Result then
+    SuppressibleMsgBox(FmtMessage(CustomMessage('NoAccess'), [WizardDirValue()]), mbError, MB_OK, IDOK);
 end;
 
 procedure ShowReadyPage();
@@ -330,6 +383,7 @@ var
   Page: TNewNotebookPage;
 begin
   Page := WizardForm.ReadyPage;
+  WizardForm.ReadyMemo.Visible := False;     // 폴더를 고른 뒤에는 Inno Setup이 다시 보이게 한다
   if IsNewInstall() then
     WizardForm.ReadyLabel.Caption := FmtMessage(CustomMessage('NewVersion'), ['{#AppVersion}'])
   else

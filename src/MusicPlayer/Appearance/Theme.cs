@@ -72,8 +72,9 @@ public sealed class Theme
     {
         if (_settings.Tone != GlassTones.Art && _settings.SpectrumTone != SpectrumPalettes.Art) return;
         Track? track = _player.Current;
+        int? version = track?.Version;
         var colors = track is null ? null : await track.GetArtColorsAsync();
-        if (track != _player.Current) return;       // 기다리는 사이 곡이 바뀜
+        if (track != _player.Current || track?.Version != version) return;       // 기다리는 사이 곡이 바뀌었거나 파일을 다시 읽음
         _artColors = colors;
         Changed?.Invoke();
     }
