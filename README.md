@@ -24,6 +24,8 @@ Everything is included, so you can install it without an internet connection or 
 
 ## Features
 
+<p><img src="docs/showcase/media/readme/clear.webp" width="100%" alt="The player as clear glass, with the night sky and mountains showing through"><br><b>Clear glass</b><br>Turn off "Blur background" to see what's behind the window as it is.</p>
+
 <table>
 <tr>
 <td width="50%" valign="top"><img src="docs/showcase/media/readme/glass.webp" width="100%" alt="Changing the transparency and color of the glass"><br><b>Glass, your way</b><br>Adjust transparency, darkness, color, edge shine and blur, and see the change right away.</td>

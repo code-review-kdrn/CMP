@@ -24,6 +24,8 @@ Windows 11(64ビット)で使えます。
 
 ## 機能
 
+<p><img src="docs/showcase/media/readme/clear.webp" width="100%" alt="夜空と山の風景がガラス越しにそのまま透けて見えるプレーヤー"><br><b>澄んだガラス</b><br>「背景をぼかす」をオフにすると、後ろの画面がそのまま透けて見えます。</p>
+
 <table>
 <tr>
 <td width="50%" valign="top"><img src="docs/showcase/media/readme/glass.webp" width="100%" alt="ガラスの透明度と色を変える様子"><br><b>好みに合わせられるガラス</b><br>透明度、暗さ、色、縁の光沢、背景のぼかしを、その場で見ながら選べます。</td>

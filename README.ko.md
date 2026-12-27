@@ -24,6 +24,8 @@ Windows 11(64비트)에서 쓸 수 있습니다.
 
 ## 기능
 
+<p><img src="docs/showcase/media/readme/clear.webp" width="100%" alt="밤하늘과 산 풍경이 유리창 너머로 그대로 비치는 플레이어"><br><b>맑은 유리</b><br>'뒤 배경 흐리게'를 끄면 뒤 화면이 그대로 비칩니다.</p>
+
 <table>
 <tr>
 <td width="50%" valign="top"><img src="docs/showcase/media/readme/glass.webp" width="100%" alt="유리의 투명도와 색을 바꾸는 모습"><br><b>취향대로 바꾸는 유리</b><br>투명도, 어둡기, 색, 테두리 광택, 배경 흐림을 바로 보면서 고릅니다.</td>
