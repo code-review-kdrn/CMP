@@ -5,16 +5,16 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     IsHitTestVisible="False" IsTabStop="False">
 
-    <!-- 창은 투명하고, 아래 층들이 테두리와 같은 둥근 모양으로 겹친다 -->
+    <!-- 창은 투명하고, 아래 층들이 테두리와 같은 모양으로 겹친다. 모서리는 코드에서 정한다 -->
     <Grid>
-        <SystemBackdropElement x:Name="BlurLayer" CornerRadius="6" />
-        <Border x:Name="TintLayer" CornerRadius="6" />
-        <Border x:Name="DimLayer" CornerRadius="6" Background="#FF0C1220" />
+        <SystemBackdropElement x:Name="BlurLayer" />
+        <Border x:Name="TintLayer" />
+        <Border x:Name="DimLayer" Background="#FF0C1220" />
 
-        <!-- 테두리 광택. Windows가 자르는 모서리(8)보다 살짝 작게 해서 테두리 밖에 틈이 남지 않게 한다 -->
+        <!-- 테두리 광택 -->
         <Grid x:Name="Rim">
-            <Border CornerRadius="6" BorderThickness="1.5" BorderBrush="{StaticResource RimBrush}" />
-            <Border CornerRadius="5" Margin="4" BorderThickness="1" BorderBrush="{StaticResource RimBrush}" Opacity="0.35" />
+            <Border x:Name="OuterRim" BorderThickness="1.5" BorderBrush="{StaticResource RimBrush}" />
+            <Border x:Name="InnerRim" Margin="4" BorderThickness="1" BorderBrush="{StaticResource RimBrush}" Opacity="0.35" />
         </Grid>
     </Grid>
 </UserControl>

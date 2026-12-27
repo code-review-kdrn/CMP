@@ -23,7 +23,7 @@ public partial class App : Application
         Languages.Changed += ExplorerMenu.ShowLanguage;
         var player = new Player();
         var theme = new Theme(settings, player);
-        var library = new MusicLibrary(player, settings);
+        var library = new MusicLibrary(player, settings, Program.Songs.GetAwaiter().GetResult());
         _window = new MainWindow(settings, player, theme, library);
         _window.Activate();
     }

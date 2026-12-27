@@ -7,7 +7,7 @@ using MusicPlayer.Localization;
 
 namespace MusicPlayer.Library;
 
-public sealed partial class Track : INotifyPropertyChanged
+public sealed partial class Track(SongInfo info) : INotifyPropertyChanged
 {
     private static readonly HashSet<string> Extensions =
         new(StringComparer.OrdinalIgnoreCase) { ".mp3", ".flac", ".m4a", ".aac", ".wav", ".wma", ".ogg", ".opus" };
@@ -15,14 +15,25 @@ public sealed partial class Track : INotifyPropertyChanged
     private (string Artist, string Text)? _searchable;      // 아티스트가 없는 곡은 언어가 바뀌면 다시 만든다
     private Task<ArtColors?>? _artColors;
 
-    public required string FilePath { get; init; }
-    public required string Title { get; init; }
+    public SongInfo Info { get; private set; } = info;
+    public string FilePath => Info.Path;
+    public string Title => Info.Title;
     /// <summary>파일에 적힌 아티스트. 없으면 null.</summary>
-    public required string? TaggedArtist { get; init; }
+    public string? TaggedArtist => Info.Artist;
     public string Artist => TaggedArtist ?? Strings.UnknownArtist;
-    public TimeSpan Duration { get; init; }
+    public TimeSpan Duration => Info.Duration;
 
     public string DurationText => Format(Duration);
+
+    /// <summary>파일이 바뀌어 다시 읽은 정보로 고친다.</summary>
+    public void Renew(SongInfo info)
+    {
+        Info = info;
+        _searchable = null;
+        PropertyChanged?.Invoke(this, new(nameof(Title)));
+        PropertyChanged?.Invoke(this, new(nameof(Artist)));
+        PropertyChanged?.Invoke(this, new(nameof(DurationText)));
+    }
 
     /// <summary>찾는 말이 모두 제목이나 아티스트에 들어 있는지.</summary>
     /// <param name="words"><see cref="Searchable"/>로 바꾼 말들</param>
@@ -52,6 +63,13 @@ public sealed partial class Track : INotifyPropertyChanged
     {
         get;
         set { if (field != value) { field = value; PropertyChanged?.Invoke(this, new(nameof(IsReserved))); } }
+    }
+
+    /// <summary>파일을 찾지 못한 곡인지. 다음 곡으로 넘어갈 때 건너뛴다.</summary>
+    public bool IsMissing
+    {
+        get;
+        set { if (field != value) { field = value; PropertyChanged?.Invoke(this, new(nameof(IsMissing))); } }
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -113,24 +131,6 @@ public sealed partial class Track : INotifyPropertyChanged
 
     public static IEnumerable<string> Formats => Extensions;
     public static bool IsMusic(string path) => Extensions.Contains(Path.GetExtension(path));
-
-    /// <summary>태그를 읽어 곡을 만든다. 읽을 수 없는 파일은 null.</summary>
-    public static Track? FromFile(string path)
-    {
-        try
-        {
-            using var file = TagLib.File.Create(path);
-            var tag = file.Tag;
-            return new Track
-            {
-                Title = string.IsNullOrWhiteSpace(tag.Title) ? Path.GetFileNameWithoutExtension(path) : TagText.Repair(tag.Title).Trim(),
-                TaggedArtist = string.IsNullOrWhiteSpace(tag.JoinedPerformers) ? null : TagText.Repair(tag.JoinedPerformers).Trim(),
-                Duration = file.Properties.Duration,
-                FilePath = path,
-            };
-        }
-        catch (Exception) { return null; }      // 깨진 파일 하나 때문에 함께 넣은 곡들까지 놓치지 않는다
-    }
 
     public static string Format(TimeSpan t) =>
         t.TotalHours >= 1 ? t.ToString(@"h\:mm\:ss") : t.ToString(@"m\:ss");

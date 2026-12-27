@@ -13,7 +13,7 @@
 
         <DataTemplate x:Key="FullRow" x:DataType="library:Track">
             <!-- 지금 곡만 온전한 색, 나머지는 옅게 -->
-            <Grid Background="Transparent" Opacity="{x:Bind views:PlaylistView.RowOpacity(IsCurrent), Mode=OneWay}" Padding="10,6,4,6" ColumnSpacing="14" PointerPressed="Row_PointerPressed"
+            <Grid Background="Transparent" Opacity="{x:Bind views:PlaylistView.RowOpacity(IsCurrent, IsMissing), Mode=OneWay}" Padding="10,6,4,6" ColumnSpacing="14" PointerPressed="Row_PointerPressed"
                   PointerEntered="Row_PointerEntered" PointerMoved="Row_PointerMoved" PointerExited="Row_PointerExited">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
@@ -32,7 +32,7 @@
                     </Border.Background>
                 </Border>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                    <TextBlock Text="{x:Bind Title}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{StaticResource TextStrong}" />
+                    <TextBlock Text="{x:Bind Title, Mode=OneWay}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{StaticResource TextStrong}" />
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
@@ -42,10 +42,10 @@
                         <Border Margin="0,0,6,0" Padding="6,1" CornerRadius="4" VerticalAlignment="Center" Background="#40FFFFFF" Visibility="{x:Bind IsReserved, Mode=OneWay}">
                             <TextBlock Text="{x:Bind text:Strings.NextTrack}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextStrong}" />
                         </Border>
-                        <TextBlock Grid.Column="1" Text="{x:Bind Artist}" FontSize="13" TextTrimming="CharacterEllipsis" Foreground="{StaticResource TextSoft}" />
+                        <TextBlock Grid.Column="1" Text="{x:Bind Artist, Mode=OneWay}" FontSize="13" TextTrimming="CharacterEllipsis" Foreground="{StaticResource TextSoft}" />
                     </Grid>
                 </StackPanel>
-                <TextBlock Grid.Column="2" Text="{x:Bind DurationText}" Margin="0,0,8,0" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="14" Foreground="{StaticResource TextSoft}" />
+                <TextBlock Grid.Column="2" Text="{x:Bind DurationText, Mode=OneWay}" Margin="0,0,8,0" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="14" Foreground="{StaticResource TextSoft}" />
                 <!-- 마우스를 올린 줄에만 시간 대신 보인다 -->
                 <Button Grid.Column="2" HorizontalAlignment="Right" Style="{StaticResource IconButton}" Width="32" Height="32" FontSize="12" Content="&#xE711;" Visibility="Collapsed" IsTabStop="False"
                         Click="RemoveRow_Click" DoubleTapped="RemoveRow_DoubleTapped"
@@ -55,7 +55,7 @@
 
         <!-- 목록이 좁을 때. 앨범아트와 시간을 빼고 촘촘하게 -->
         <DataTemplate x:Key="SimpleRow" x:DataType="library:Track">
-            <Grid Background="Transparent" Opacity="{x:Bind views:PlaylistView.RowOpacity(IsCurrent), Mode=OneWay}" Padding="10,1,4,2" ColumnSpacing="4" PointerPressed="Row_PointerPressed"
+            <Grid Background="Transparent" Opacity="{x:Bind views:PlaylistView.RowOpacity(IsCurrent, IsMissing), Mode=OneWay}" Padding="10,1,4,2" ColumnSpacing="4" PointerPressed="Row_PointerPressed"
                   PointerEntered="Row_PointerEntered" PointerMoved="Row_PointerMoved" PointerExited="Row_PointerExited">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
@@ -64,7 +64,7 @@
                 <Rectangle Width="3" Height="22" Margin="-18,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" RadiusX="1.5" RadiusY="1.5"
                            Fill="{StaticResource AccentBrush}" Visibility="{x:Bind IsCurrent, Mode=OneWay}" />
                 <StackPanel VerticalAlignment="Center">
-                    <TextBlock Text="{x:Bind Title}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{StaticResource TextStrong}" />
+                    <TextBlock Text="{x:Bind Title, Mode=OneWay}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{StaticResource TextStrong}" />
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
@@ -74,7 +74,7 @@
                         <Border Margin="0,0,6,0" Padding="4,0" CornerRadius="4" VerticalAlignment="Center" Background="#40FFFFFF" Visibility="{x:Bind IsReserved, Mode=OneWay}">
                             <TextBlock Text="{x:Bind text:Strings.NextTrack}" FontSize="9" FontWeight="SemiBold" Foreground="{StaticResource TextStrong}" />
                         </Border>
-                        <TextBlock Grid.Column="1" Text="{x:Bind Artist}" FontSize="11" TextTrimming="CharacterEllipsis" Foreground="{StaticResource TextSoft}" />
+                        <TextBlock Grid.Column="1" Text="{x:Bind Artist, Mode=OneWay}" FontSize="11" TextTrimming="CharacterEllipsis" Foreground="{StaticResource TextSoft}" />
                     </Grid>
                 </StackPanel>
                 <Button Grid.Column="1" Style="{StaticResource IconButton}" Width="24" Height="24" FontSize="10" Content="&#xE711;" Visibility="Collapsed" IsTabStop="False"
@@ -244,8 +244,8 @@
                     <Button.Flyout>
                         <Flyout x:Name="ClearFlyout" Placement="TopEdgeAlignedRight">
                             <StackPanel Width="250">
-                                <TextBlock Text="{x:Bind text:Strings.ClearQuestion}" FontFamily="{StaticResource ContentControlThemeFontFamily}" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" />
-                                <TextBlock Text="{x:Bind text:Strings.FilesStay}" FontFamily="{StaticResource ContentControlThemeFontFamily}" Margin="0,4,0,0" FontSize="13" TextWrapping="Wrap" Foreground="{StaticResource TextSoft}" />
+                                <TextBlock Text="{x:Bind text:Strings.ClearQuestion}" Style="{StaticResource PopupTitle}" />
+                                <TextBlock Text="{x:Bind text:Strings.FilesStay}" Style="{StaticResource PopupText}" />
                                 <!-- 다른 곳을 누르면 취소된다. 열릴 때 포커스를 받으면 무심코 누른 스페이스나 Enter로 비워진다 -->
                                 <Button MinWidth="76" Margin="0,14,0,0" HorizontalAlignment="Right" Content="{x:Bind text:Strings.Clear}" IsTabStop="False" Click="Clear_Click" />
                             </StackPanel>

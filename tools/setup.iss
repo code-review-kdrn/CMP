@@ -131,6 +131,10 @@ ja.FileType=%1 ファイル
 en.PlayHere=Play with {#Name}
 ko.PlayHere={#Name}에서 재생
 ja.PlayHere={#Name} で再生
+; Windows 10에는 '추가 옵션 표시'가 없고 우클릭 메뉴에 바로 나온다. ClickFinish 대신 쓴다
+en.ClickFinish10=You can also right-click music files in File Explorer and choose "Play with {#Name}".
+ko.ClickFinish10=탐색기에서 음악 파일을 오른쪽 클릭하고 '{#Name}에서 재생'을 골라도 됩니다.
+ja.ClickFinish10=エクスプローラーで音楽ファイルを右クリックし、「{#Name} で再生」を選ぶこともできます。
 en.LinkFiles=Open all music files with {#Name}
 ko.LinkFiles=음악 파일을 모두 {#Name}로 열기
 ja.LinkFiles=すべての音楽ファイルを {#Name} で開く
@@ -354,7 +358,16 @@ end;
 procedure ShowFinishedPage();
 var
   Hint: TNewStaticText;
+  Text: String;
+  Windows: TWindowsVersion;
 begin
+  GetWindowsVersionEx(Windows);
+  if Windows.Build < 22000 then
+  begin
+    Text := WizardForm.FinishedLabel.Caption;
+    StringChangeEx(Text, SetupMessage(msgClickFinish), CustomMessage('ClickFinish10'), True);
+    WizardForm.FinishedLabel.Caption := Text;
+  end;
   if not IsNewInstall() then
   begin
     WizardForm.FinishedHeadingLabel.Caption := CustomMessage('Updated');

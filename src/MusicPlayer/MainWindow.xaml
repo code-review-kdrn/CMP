@@ -47,11 +47,11 @@
             <controls:Splitter x:Name="ListEdge" Grid.Column="1" HorizontalAlignment="Left" Margin="-6,0,0,0" Moved="ListEdge_Moved" AutomationProperties.Name="{x:Bind text:Strings.PlaylistWidth}" />
         </Grid>
 
+        <views:MissingView x:Name="Missing" Grid.RowSpan="2" />
+
         <!-- 잠깐 나타났다 사라지는 알림 -->
-        <Border x:Name="Notice" Grid.RowSpan="2" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="8" Padding="18,8" CornerRadius="18"
-                Background="#E8202838" BorderBrush="#40FFFFFF" BorderThickness="1" Opacity="0" IsHitTestVisible="False">
-            <Border.OpacityTransition><ScalarTransition Duration="0:0:0.2" /></Border.OpacityTransition>
-            <TextBlock x:Name="NoticeText" FontFamily="{StaticResource ContentControlThemeFontFamily}" FontSize="13" Foreground="{StaticResource TextStrong}" AutomationProperties.LiveSetting="Polite" />
-        </Border>
+        <controls:TopPopup x:Name="Notice" Grid.RowSpan="2" Margin="8" Padding="16,9" IsHitTestVisible="False">
+            <TextBlock x:Name="NoticeText" Style="{StaticResource PopupTitle}" AutomationProperties.LiveSetting="Polite" />
+        </controls:TopPopup>
     </Grid>
 </Window>

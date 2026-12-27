@@ -340,7 +340,7 @@ public sealed partial class NowPlayingView : UserControl
     private void ShowMode()
     {
         ShuffleButton.IsChecked = _player.Shuffle;
-        ShuffleButton.SetLabel(_player.Shuffle ? Strings.Shuffle : Strings.ShuffleOff);
+        ShuffleButton.SetLabel(_player.Shuffle ? Strings.ShuffleOn : Strings.ShuffleOff);
         RepeatButton.IsChecked = _player.Repeat != RepeatMode.Off;
         RepeatButton.Content = _player.Repeat == RepeatMode.One ? "\uE8ED" : "\uE8EE";
         RepeatButton.SetLabel(_player.Repeat switch

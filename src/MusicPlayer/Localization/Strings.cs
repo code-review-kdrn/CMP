@@ -50,10 +50,11 @@ public static class Strings
     public static string PreviousTrack => In("이전 곡", "Previous", "前の曲");
     public static string NextTrack => In("다음 곡", "Next", "次の曲");
     public static string Shuffle => In("셔플", "Shuffle", "シャッフル");
-    public static string ShuffleOff => In("셔플 끔", "Shuffle off", "シャッフル オフ");
+    public static string ShuffleOn => In("셔플 켜짐", "Shuffle on", "シャッフル オン");
+    public static string ShuffleOff => In("셔플 꺼짐", "Shuffle off", "シャッフル オフ");
     public static string RepeatAll => In("전체 반복", "Repeat all", "全曲リピート");
     public static string RepeatOne => In("한 곡 반복", "Repeat one", "1曲リピート");
-    public static string RepeatOff => In("반복 끔", "Repeat off", "リピート オフ");
+    public static string RepeatOff => In("반복 꺼짐", "Repeat off", "リピート オフ");
     public static string Lyrics => In("가사", "Lyrics", "歌詞");
     public static string ShowLyrics => In("가사 보기", "Show lyrics", "歌詞を表示");
     public static string HideLyrics => In("가사 닫기", "Hide lyrics", "歌詞を閉じる");
@@ -80,6 +81,13 @@ public static class Strings
     public static string ClearQuestion => In("재생목록을 비울까요?", "Clear the playlist?", "再生リストを空にしますか？");
     public static string FilesStay => In("음악 파일은 지워지지 않습니다", "Your music files won't be deleted", "音楽ファイルは削除されません");
     public static string Clear => In("비우기", "Clear", "空にする");
+    public static string MissingQuestion(int count) => In(
+        $"{count}곡의 파일이 기존 경로에 없습니다. 재생목록에서 지울까요?",
+        $"{Songs(count)} can't be found in the original location. Remove from the playlist?",
+        $"{count}曲のファイルが元の場所に見つかりません。再生リストから削除しますか？");
+    public static string AndMore(string first, int more) => more == 0 ? first : In($"{first} 외 {more}곡", $"{first} and {more} more", $"{first} ほか{more}曲");
+    public static string RemoveMissing => In("지우기", "Remove", "削除");
+    public static string KeepMissing => In("그대로 두기", "Keep", "残す");
     public static string SongCount(int count) => In($"{count}곡", Songs(count), $"{count}曲");
     public static string TotalSongs(int count) => In($"총 {count}곡", Songs(count), $"全{count}曲");
     public static string UnknownArtist => In("알 수 없는 아티스트", "Unknown artist", "不明なアーティスト");

@@ -100,7 +100,8 @@ public sealed partial class PlaylistView : UserControl
 
     public void ClearSelection() => TrackList.SelectedItems.Clear();
 
-    public static double RowOpacity(bool current) => current ? 1 : 0.65;
+    /// <summary>파일이 없는 곡은 더 옅게 보여준다.</summary>
+    public static double RowOpacity(bool current, bool missing) => (current ? 1 : 0.65) * (missing ? 0.45 : 1);
 
     private void ShowHints()
     {
@@ -457,17 +458,26 @@ public sealed partial class PlaylistView : UserControl
         RefreshFound();
     }
 
-    // 찾는 중이어도 보이는 곡만이 아니라 전체를 비운다. 곡마다 줄이 따로 움직이지 않게 목록을 떼어 놓는다
-    private void Clear_Click(object sender, RoutedEventArgs e)
+    /// <summary>여러 곡을 한꺼번에 뺀다. 곡마다 줄이 따로 움직이지 않게 목록을 떼어 놓는다.</summary>
+    public void TakeOut(List<Track> tracks)
     {
-        ClearFlyout.Hide();
+        if (tracks.Count == 0) return;
         HideInfo();
         _scroll?.Stop();
         TrackList.ItemsSource = null;
-        _library.Remove([.. _player.Tracks]);
+        _library.Remove(tracks);
+        ShowTracks();
+        ShowHints();
+        if (_player.Current is { } track) { _jump = true; BringToCenter(track); }
+    }
+
+    // 찾는 중이어도 보이는 곡만이 아니라 전체를 비운다
+    private void Clear_Click(object sender, RoutedEventArgs e)
+    {
+        ClearFlyout.Hide();
         SearchBox.Text = "";
         Search();
-        ShowTracks();
+        TakeOut([.. _player.Tracks]);
         SortButton.Focus(FocusState.Pointer);       // 검색창에 남아 있으면 단축키를 쓸 수 없다
     }
 

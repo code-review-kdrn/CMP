@@ -12,19 +12,29 @@ public sealed partial class GlassPanel : UserControl
 {
     private static readonly Color Plain = Color.FromArgb(255, 88, 92, 100);     // 흐림을 껐을 때, 색 농도가 0인 유리 색
 
+    // Windows 11이 자르는 모서리(8)보다 살짝 작게 해서 테두리 밖에 틈이 남지 않게 한다.
+    // Windows 10은 창을 자르지 않고 네모난 테두리 선도 없앨 수 없어, 둥글게 그리면 모서리에 그 선이 드러난다
+    private static readonly double Corner = GlassWindow.IsWindows11 ? 6 : 0;
+
     private readonly BrushTransition _fade = new() { Duration = TimeSpan.FromSeconds(0.6) };
     private BlurBackdrop? _blur;
     private GlassLook? _look;
     private bool _moving;
 
-    public GlassPanel() => InitializeComponent();
+    public GlassPanel()
+    {
+        InitializeComponent();
+        FillsScreen = false;
+        OuterRim.CornerRadius = new CornerRadius(Corner);
+        InnerRim.CornerRadius = new CornerRadius(Math.Max(0, Corner - 1));
+    }
 
     /// <summary>최대화한 창처럼 화면에 꽉 찰 때 둥근 모서리와 테두리를 없앤다.</summary>
     public bool FillsScreen
     {
         set
         {
-            BlurLayer.CornerRadius = TintLayer.CornerRadius = DimLayer.CornerRadius = new CornerRadius(value ? 0 : 6);
+            BlurLayer.CornerRadius = TintLayer.CornerRadius = DimLayer.CornerRadius = new CornerRadius(value ? 0 : Corner);
             Rim.Visibility = value ? Visibility.Collapsed : Visibility.Visible;
         }
     }

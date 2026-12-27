@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ResourceDictionary
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:MusicPlayer.Controls">
 
     <!-- 앱에 담은 글꼴. 컨트롤은 이 이름의 글꼴을 저절로 쓴다. 창 바로 밑의 글자는 물려받을 곳이 없어 직접 지정해야 한다.
          한자처럼 이 글꼴에 없는 글자는 윈도우 글꼴로 나온다 -->
@@ -311,6 +312,41 @@
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
+    </Style>
+
+    <!-- 화면에 띄우는 것들의 모양. Flyout(재생목록 비우기를 묻는 창)의 색과 모서리, 여백이 기준이다. 새로 띄울 것이 생기면
+         창 위쪽은 controls:TopPopup, 버튼 옆은 Flyout을 쓰고, 안의 글자는 PopupTitle과 PopupText로 적는다 -->
+    <Style TargetType="controls:TopPopup">
+        <Setter Property="IsTabStop" Value="False" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="VerticalAlignment" Value="Top" />
+        <Setter Property="MaxWidth" Value="440" />
+        <Setter Property="Padding" Value="16,15,16,17" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="controls:TopPopup">
+                    <!-- Translation으로 띄워야 그림자가 진다 -->
+                    <Border Padding="{TemplateBinding Padding}" Background="#FF2C2E31" BorderBrush="{ThemeResource FlyoutBorderThemeBrush}" BorderThickness="{ThemeResource FlyoutBorderThemeThickness}"
+                            CornerRadius="{ThemeResource OverlayCornerRadius}" Translation="0,0,32">
+                        <Border.Shadow><ThemeShadow /></Border.Shadow>
+                        <ContentPresenter />
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="PopupTitle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource ContentControlThemeFontFamily}" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style x:Key="PopupText" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource ContentControlThemeFontFamily}" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Margin" Value="0,4,0,0" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="Foreground" Value="{StaticResource TextSoft}" />
     </Style>
 
     <!-- 배경 없는 아이콘 버튼 -->

@@ -12,7 +12,7 @@ A Windows music player that looks like a pane of glass tinted by your album art.
 
 ## Install
 
-Requires Windows 11 (64-bit).
+Requires Windows 11 or Windows 10 (64-bit). On Windows 10, the window has square corners instead of rounded ones.
 
 1. Download `CMP-Setup-<version>.exe` from [Releases](../../releases/latest) and run it.
 2. Drop music files or folders into the window.
@@ -21,6 +21,8 @@ Everything is included, so you can install it without an internet connection or 
 
 > [!NOTE]
 > The setup file isn't code-signed, so Windows SmartScreen may show a warning. Choose "More info", then "Run anyway" to install.
+>
+> If Smart App Control is on, it may block the installation. Smart App Control has no way to allow a single app.
 
 ## Features
 

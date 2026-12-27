@@ -4,7 +4,8 @@ using MusicPlayer.Settings;
 namespace MusicPlayer.Library;
 
 /// <summary>재생목록을 편집하고, 다음 실행을 위해 목록을 기억한다.</summary>
-public sealed class MusicLibrary(Player player, AppSettings settings)
+/// <param name="songs">지난번에 저장해 둔 곡 정보 (<see cref="SongCache.Load"/>)</param>
+public sealed class MusicLibrary(Player player, AppSettings settings, Dictionary<string, SongInfo> songs)
 {
     private static readonly EnumerationOptions WholeFolder = new() { RecurseSubdirectories = true, IgnoreInaccessible = true };
     private readonly SemaphoreSlim _turn = new(1, 1);       // 지난 목록을 불러오는 중에 끌어다 놓아도 차례대로 처리한다
@@ -13,27 +14,89 @@ public sealed class MusicLibrary(Player player, AppSettings settings)
     /// <summary>지난번 재생목록을 다 불러왔다.</summary>
     public event Action? Restored;
 
-    /// <summary>지난번 재생목록과 듣던 곡을 불러온다. 재생을 시작하지는 않는다. 먼저 연 곡이 있으면 그 곡을 그대로 두고 목록만 채운다. 지금 없는 파일(빠진 외장 디스크 등)이 있어도 저장된 목록은 건드리지 않는다.</summary>
-    public async Task RestoreAsync()
+    /// <summary>목록에 있는 파일들을 확인했다. 파일이 없어, 목록에서 지울지 물어볼 곡을 준다. 없으면 비어 있다.</summary>
+    public event Action<List<Track>>? MissingFound;
+
+    /// <summary>지난 목록의 곡 정보가 모두 저장되어 있는지. 그러면 <see cref="RestoreAsync"/>가 기다리지 않고 바로 끝난다.</summary>
+    public bool Ready { get; } = settings.Files.All(songs.ContainsKey);
+
+    /// <summary>
+    /// 지난번 재생목록과 듣던 곡을 불러온다. 재생을 시작하지는 않는다. 먼저 연 곡이 있으면 그 곡을 그대로 두고 목록만 채운다.
+    /// 저장해 둔 정보를 믿고 그대로 보여주므로, 파일이 그대로 있는지는 이어서 <see cref="CheckAsync"/>로 확인한다.
+    /// </summary>
+    /// <param name="opening">true면 곧 다른 곡을 틀 것이므로 듣던 곡을 고르지 않는다. 틀 곡이 없었으면 <see cref="ChooseLast"/>로 고른다.</param>
+    public async Task RestoreAsync(bool opening = false)
     {
         using var work = BackgroundWork.Begin();
         await _turn.WaitAsync();
         try
         {
             Track[] early = [.. player.Tracks];
-            var tracks = await ReadAsync(settings.Files);
-            bool chosen = player.Current is not null;
-            if (tracks.Count > 0) player.Insert(0, tracks);
+            var known = early.Select(t => t.FilePath).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            string[] files = [.. settings.Files.Where(known.Add)];
+            var tracks = Ready ? Read() : await Task.Run(Read);
+            if (tracks.Count > 0) player.Insert(0, tracks, opening ? -1 : Math.Max(0, tracks.FindIndex(t => IsSame(t.FilePath, settings.CurrentFile))));
             _restored = true;
             if (early.Length > 0) PlaceEarly(early);
-            if (!chosen && IndexOf(settings.CurrentFile) is >= 0 and var at) player.Select(at);
+            if (!Ready) SongCache.Save(player.Tracks);
             Restored?.Invoke();
+
+            // 저장된 정보가 없는 곡만 파일에서 읽는다. 읽지 못해도 이름만 넣어 두어 목록에서 말없이 사라지지 않게 한다
+            List<Track> Read() => [.. files.Select(f => new Track(songs.GetValueOrDefault(f) ?? SongInfo.Read(f) ?? SongInfo.Unread(f)))];
         }
         finally
         {
             _restored = true;
             _turn.Release();
         }
+    }
+
+    /// <summary>고른 곡이 없으면 지난번에 듣던 곡을 고른다.</summary>
+    public void ChooseLast()
+    {
+        if (player.Current is null && player.Tracks.Count > 0) player.Select(Math.Max(0, IndexOf(settings.CurrentFile)));
+    }
+
+    /// <summary>목록의 파일들이 그대로 있는지 뒤에서 확인한다. 바뀐 파일은 정보를 새로 읽고, 없는 파일은 표시해 두고 <see cref="MissingFound"/>로 알린다.</summary>
+    public async Task CheckAsync()
+    {
+        using var work = BackgroundWork.Begin();
+        player.Returned -= CheckAgain;
+        player.Returned += CheckAgain;
+        Track[] tracks = [.. player.Tracks];
+        var (missing, changed) = await Task.Run(() =>
+        {
+            var gone = MissingFiles.Find(tracks);
+            var renewed = tracks.Except(gone).Where(t => t.Info.IsStale).Select(t => (Track: t, Info: SongInfo.Read(t.FilePath)));
+            return (gone.ToHashSet(), renewed.Where(r => r.Info is not null).ToList());
+        });
+        foreach (var track in tracks) track.IsMissing = missing.Contains(track);
+        foreach (var (track, info) in changed) track.Renew(info!);
+        if (changed.Count > 0)
+        {
+            SongCache.Save(player.Tracks);
+            if (changed.Any(r => r.Track == player.Current)) player.Refresh();
+        }
+
+        // 그대로 두기로 했던 파일이 돌아왔으면, 다시 없어졌을 때 또 묻는다
+        var kept = settings.KeptMissing.Where(f => missing.Any(t => IsSame(t.FilePath, f))).ToList();
+        if (kept.Count < settings.KeptMissing.Count) settings.KeptMissing = kept;
+        MissingFound?.Invoke([.. player.Tracks.Where(t => missing.Contains(t) && !kept.Exists(f => IsSame(t.FilePath, f)))]);
+    }
+
+    // 없던 파일이 재생됐다. 뽑혀 있던 드라이브를 꽂은 것이면 다른 곡들도 돌아왔을 테니 모두 다시 본다
+    private async void CheckAgain() => await CheckAsync();
+
+    /// <summary>파일이 없는 이 곡들을 목록에 그대로 두고 다시 묻지 않는다.</summary>
+    public void KeepMissing(List<Track> tracks) =>
+        settings.KeptMissing = [.. settings.KeptMissing.Union(tracks.Select(t => t.FilePath), StringComparer.OrdinalIgnoreCase)];
+
+    /// <summary>묻는 사이에 돌아온 파일이 있을 수 있으므로, 지우기 전에 아직도 없는 곡만 추린다.</summary>
+    public static async Task<List<Track>> StillMissingAsync(List<Track> tracks)
+    {
+        var missing = await Task.Run(() => MissingFiles.Find(tracks));
+        foreach (var track in tracks.Except(missing)) track.IsMissing = false;
+        return missing;
     }
 
     // 먼저 연 곡이 지난 목록에도 있으면 제자리로 옮긴다. 없던 곡은 맨 끝에 남는다
@@ -53,8 +116,10 @@ public sealed class MusicLibrary(Player player, AppSettings settings)
     /// <param name="before">이 곡 바로 앞에 넣는다. null이거나 그사이 목록에서 빠졌으면 맨 끝.</param>
     public async Task<int> AddAsync(IEnumerable<string> paths, bool play, Track? before = null)
     {
-        using var work = BackgroundWork.Begin();
         var wanted = paths.Order(NaturalOrder.Instance).ToList();
+        // 목록에 있는 한 곡을 연 것이면 읽을 것이 없으므로 바로 재생한다
+        if (play && wanted is [var only] && IndexOf(only) is >= 0 and var there) { player.Play(there); return 0; }
+        using var work = BackgroundWork.Begin();
         await _turn.WaitAsync();
         try
         {
@@ -66,6 +131,7 @@ public sealed class MusicLibrary(Player player, AppSettings settings)
                 if (at < 0) at = player.Tracks.Count;
                 player.Insert(at, tracks);
                 Save();
+                if (_restored) SongCache.Save(player.Tracks);
             }
             if (play && wanted.Count > 0)
             {
@@ -111,9 +177,11 @@ public sealed class MusicLibrary(Player player, AppSettings settings)
     private int IndexOf(string? path)
     {
         for (int i = 0; i < player.Tracks.Count; i++)
-            if (string.Equals(player.Tracks[i].FilePath, path, StringComparison.OrdinalIgnoreCase)) return i;
+            if (IsSame(player.Tracks[i].FilePath, path)) return i;
         return -1;
     }
+
+    private static bool IsSame(string? a, string? b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
     // 태그 읽기는 느릴 수 있어 화면을 막지 않게 뒤에서 한다
     private Task<List<Track>> ReadAsync(IReadOnlyList<string> paths)
@@ -122,7 +190,7 @@ public sealed class MusicLibrary(Player player, AppSettings settings)
         return Task.Run(() => paths
             .SelectMany(p => Directory.Exists(p) ? Directory.EnumerateFiles(p, "*", WholeFolder).Order(NaturalOrder.Instance) : File.Exists(p) ? new[] { p } : Enumerable.Empty<string>())
             .Where(p => Track.IsMusic(p) && known.Add(p))
-            .Select(Track.FromFile).OfType<Track>().ToList());
+            .Select(SongInfo.Read).OfType<SongInfo>().Select(s => new Track(s)).ToList());
     }
 
     /// <summary>지금 재생목록을 순서대로 저장한다.</summary>

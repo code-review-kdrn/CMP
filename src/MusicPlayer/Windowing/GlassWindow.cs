@@ -11,6 +11,9 @@ public static class GlassWindow
 {
     private static readonly List<ClearWindow.SubclassProc> s_watchers = [];      // GC 방지용 참조
 
+    /// <summary>Windows 11부터 창 모서리를 둥글게 자르고, 창 테두리 선을 없앨 수 있고, 아이콘 글꼴이 새것이다.</summary>
+    public static bool IsWindows11 { get; } = OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000);
+
     /// <summary>창 바탕을 비우고 제목 표시줄을 유리에 맞춘다. 유리 모양은 GlassPanel이 그린다.</summary>
     /// <param name="root">창 내용의 최상위 요소</param>
     /// <param name="dragArea">창을 끌 수 있는 곳. 버튼은 이 영역 밖에 둔다</param>

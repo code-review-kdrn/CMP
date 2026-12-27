@@ -91,16 +91,19 @@ public sealed class Player
     /// <summary>예약한 곡이 바뀌거나 비워짐.</summary>
     public event Action? ReservedChanged;
     public event Action<Exception>? Failed;
+    /// <summary>파일이 없다고 표시해 둔 곡이 재생됨.</summary>
+    public event Action? Returned;
     /// <summary>곡이 목록에 들어옴 (처음 들어온 곡의 순서).</summary>
     public event Action<int>? TracksAdded;
 
     // ------------------------------------------------------------ 목록
 
     /// <summary>목록의 at 자리에 차례로 넣는다. 목록 길이와 같으면 맨 끝. 재생 중인 곡에는 영향이 없다.</summary>
-    public void Insert(int at, IReadOnlyList<Track> tracks)
+    /// <param name="choose">아직 고른 곡이 없을 때, 넣은 곡 가운데 몇 번째를 고를지. 음수면 고르지 않고 둔다.</param>
+    public void Insert(int at, IReadOnlyList<Track> tracks, int choose = 0)
     {
         for (int i = 0; i < tracks.Count; i++) Tracks.Insert(at + i, tracks[i]);
-        if (Current is null) SetCurrent(at, false);
+        if (Current is null && choose >= 0) SetCurrent(at + choose, false);
         TracksAdded?.Invoke(at);
     }
 
@@ -121,7 +124,7 @@ public sealed class Player
         if (Reserved is not null) at = Tracks.IndexOf(Reserved);
         bool end = at == Tracks.Count;
         if (end) at = Tracks.Count > 0 ? 0 : -1;
-        if (IsPlaying && at >= 0 && (!end || Repeat == RepeatMode.All)) Play(at);
+        if (IsPlaying && at >= 0 && (!end || Repeat == RepeatMode.All)) Play(Usable(at, 1));
         else Select(at);
     }
 
@@ -144,6 +147,9 @@ public sealed class Player
         for (int i = 0; i < order.Count; i++)
             if (Tracks[i] != order[i]) Tracks.Move(Tracks.IndexOf(order[i]), i);
     }
+
+    /// <summary>지금 곡의 제목이나 길이가 바뀌었으니 화면에 다시 보이게 한다.</summary>
+    public void Refresh() => TrackChanged?.Invoke();
 
     // ------------------------------------------------------------ 재생
 
@@ -199,6 +205,7 @@ public sealed class Player
 
     private void Next(bool fade)
     {
+        if (Reserved is not null && !Exists(Reserved)) Reserved = null;
         if (Reserved is not null) { Skip(Tracks.IndexOf(Reserved), false, fade); return; }
         if (Tracks.Count == 0 || Shuffle && Retrace(_ahead, _heard, false, fade)) return;
         Skip(NextIndex(), false, fade);       // 셔플이나 맨 끝에서 처음으로 갈 때도 다음 곡이다
@@ -220,7 +227,7 @@ public sealed class Player
     public void SkipBack()
     {
         if (Tracks.Count == 0) return;
-        if (!Shuffle) Skip((Index - 1 + Tracks.Count) % Tracks.Count, true, Fade);
+        if (!Shuffle) Skip(Usable(Index - 1, -1), true, Fade);
         else if (!Retrace(_heard, _ahead, true, Fade)) Skip(Index, true, Fade);
     }
 
@@ -228,16 +235,16 @@ public sealed class Player
     public Track? Peek(bool back)
     {
         if (Tracks.Count < 2) return null;
-        if (!back && Reserved is not null) return Reserved == Current ? null : Reserved;
-        if (!Shuffle) return Tracks[(Index + (back ? -1 : 1) + Tracks.Count) % Tracks.Count];
-        var known = (back ? _heard : _ahead).LastOrDefault(t => t != Current);
+        if (!back && Reserved is not null && Exists(Reserved)) return Reserved == Current ? null : Reserved;
+        if (!Shuffle) return Tracks[back ? Usable(Index - 1, -1) : NextIndex()];
+        var known = (back ? _heard : _ahead).LastOrDefault(t => t != Current && Exists(t));
         return known ?? (back ? null : Tracks[NextIndex()]);
     }
 
     // from의 끝에 있는 곡으로 가고, 지금 곡은 되돌아올 수 있게 to에 둔다
     private bool Retrace(List<Track> from, List<Track> to, bool back, bool fade)
     {
-        while (from.Count > 0 && from[^1] == Current) from.RemoveAt(from.Count - 1);    // 사이의 곡이 목록에서 빠지면 같은 곡이 이어질 수 있다
+        while (from.Count > 0 && (from[^1] == Current || !Exists(from[^1]))) from.RemoveAt(from.Count - 1);    // 사이의 곡이 목록에서 빠지면 같은 곡이 이어질 수 있다
         if (from.Count == 0) return false;
         var track = from[^1];
         from.RemoveAt(from.Count - 1);
@@ -266,21 +273,48 @@ public sealed class Player
 
     private int NextIndex()
     {
-        if (!Shuffle || Tracks.Count < 2) return (Index + 1) % Tracks.Count;
-        if (_pick is not null && Tracks.IndexOf(_pick) is >= 0 and var picked) return picked;
-        if (Tracks.All(_shuffled.Contains)) { _shuffled.Clear(); _shuffled.Add(Current!); }     // 한 바퀴 돌았으면 새로 섞는다
-        var left = Enumerable.Range(0, Tracks.Count).Where(i => !_shuffled.Contains(Tracks[i])).ToList();
-        int index = left[Random.Shared.Next(left.Count)];
-        _pick = Tracks[index];
-        return index;
+        if (!Shuffle || Tracks.Count < 2) return Usable(Index + 1, 1);
+        if (_pick is not null && Tracks.IndexOf(_pick) is >= 0 and var picked && Exists(_pick)) return picked;
+        while (true)
+        {
+            if (Tracks.All(t => t.IsMissing || _shuffled.Contains(t))) { _shuffled.Clear(); _shuffled.Add(Current!); }     // 한 바퀴 돌았으면 새로 섞는다
+            var left = Enumerable.Range(0, Tracks.Count).Where(i => !Tracks[i].IsMissing && !_shuffled.Contains(Tracks[i])).ToList();
+            if (left.Count == 0) return Index;      // 지금 곡 말고는 파일이 모두 없다
+            int index = left[Random.Shared.Next(left.Count)];
+            _pick = Tracks[index];
+            if (Exists(_pick)) return index;        // 없으면 표시가 남아 다음번에는 고르지 않는다
+        }
+    }
+
+    // 저절로 넘어갈 곡의 파일이 있는지. 켜진 직후에는 파일 확인(MusicLibrary.CheckAsync)이 아직 끝나지 않았을 수 있고
+    // 그 뒤에 지워졌을 수도 있으므로, 고를 때마다 직접 보고 없으면 표시해 둔다
+    private bool Exists(Track track)
+    {
+        if (track.IsMissing || File.Exists(track.FilePath)) return !track.IsMissing;
+        track.IsMissing = true;
+        // 드라이브나 네트워크 폴더가 통째로 없으면, 곡마다 응답을 기다리느라 화면이 멈추지 않게 그곳의 곡을 모두 표시한다
+        if (Path.GetPathRoot(track.FilePath) is { Length: > 0 } root && !Directory.Exists(root))
+            foreach (var other in Tracks)
+                if (other.FilePath.StartsWith(root, StringComparison.OrdinalIgnoreCase)) other.IsMissing = true;
+        return false;
+    }
+
+    // from부터 step 방향으로 한 바퀴 돌며 파일이 있는 첫 곡의 순서를 찾는다. 모두 없으면 from
+    private int Usable(int from, int step)
+    {
+        for (int i = 0; i < Tracks.Count; i++)
+            if (Exists(Tracks[Wrap(from + i * step)])) return Wrap(from + i * step);
+        return Wrap(from);
+
+        int Wrap(int at) => (at % Tracks.Count + Tracks.Count) % Tracks.Count;
     }
 
     // 곡이 끝나 저절로 이어질 때는 다음 곡의 첫 소리가 묻히지 않게 페이드하지 않는다
     private void OnEnded()
     {
-        if (Reserved is not null) Next(false);
+        if (Reserved is not null && Exists(Reserved)) Next(false);
         else if (Repeat == RepeatMode.One) Skip(Index, false, false);       // 소리가 작아지며 멈추는 동안 끝난 것이면 다시 틀지 않는다
-        else if (Repeat == RepeatMode.All || Shuffle || Index < Tracks.Count - 1) Next(false);
+        else if (Repeat == RepeatMode.All || Shuffle || Tracks.Skip(Index + 1).Any(Exists)) Next(false);
         else Select(Index);
     }
 
@@ -322,11 +356,13 @@ public sealed class Player
             engine.Ended += OnEnded;
             engine.Failed += e => { Select(Index); Failed?.Invoke(e); };
             _engine = engine;
+            if (Current.IsMissing) { Current.IsMissing = false; Returned?.Invoke(); }
             return true;
         }
         catch (Exception e) when (e is System.Runtime.InteropServices.COMException or IOException or UnauthorizedAccessException
                                     or InvalidOperationException or ArgumentException or NotSupportedException)
         {
+            Exists(Current!);       // 켜자마자 없는 곡을 튼 것이면 확인이 끝나기 전에도 바로 옅어진다
             Failed?.Invoke(e);
             return false;
         }

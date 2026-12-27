@@ -63,7 +63,8 @@ public sealed partial class MainWindow : Window
 
         NowPlaying.Attach(player, settings, theme);
         Playlist.Attach(player, library, settings, theme);
-        _noticeTimer.Tick += (_, _) => { _noticeTimer.Stop(); Notice.Opacity = 0; };
+        Missing.Attach(library, Playlist);
+        _noticeTimer.Tick += (_, _) => { _noticeTimer.Stop(); Notice.Hide(); };
 
         // 짧은 일이 잇달아 끝나고 시작될 때 깜빡이지 않게, 조금 더 돌다가 멈춘다
         _restTimer.Tick += (_, _) => { _restTimer.Stop(); WorkRing.IsActive = false; };
@@ -112,7 +113,8 @@ public sealed partial class MainWindow : Window
         {
             GlassWindow.BringToFront(this);
             await opened;
-            await library.RestoreAsync();
+            if (!library.Ready) await library.RestoreAsync();
+            await library.CheckAsync();
             await Updates.CheckAsync();
         };
     }
@@ -235,7 +237,7 @@ public sealed partial class MainWindow : Window
         WorkRing.Margin = new Thickness(0, 4, CaptionButtons + (c ? 76 + 12 : 32), 0);
         DragArea.Margin = c ? new Thickness(0, 0, CaptionButtons + 80, 0) : new Thickness(136, 0, 0, 0);
         Signature.Visibility = c ? Visibility.Collapsed : Visibility.Visible;      // 납작한 창에서는 곡 이름과 겹친다
-        MiniButton.Content = c ? "\uEE47" : "\uEE49";
+        MiniButton.Content = GlassWindow.IsWindows11 ? (c ? "\uEE47" : "\uEE49") : (c ? "\uE2B4" : "\uE2B3");      // Windows 10 글꼴에는 앞의 둘이 없다
         MiniButton.SetLabel(c ? Strings.ToFullWindow : Strings.ToMiniWindow);
 
         // 재생목록은 충분히 넓고 높은 창에서만 보인다
@@ -327,8 +329,11 @@ public sealed partial class MainWindow : Window
     private async Task OpenFirstAsync()
     {
         _opening.AddRange(SingleInstance.Listen(files => DispatcherQueue.TryEnqueue(() => Open(files))));
+        // 곡 정보가 저장되어 있으면 창이 나오기 전에 목록을 다 채운다. 없으면 음악 파일을 읽어야 하므로 창과 연 곡이 먼저다
+        if (_library.Ready) await _library.RestoreAsync(_opening.Count > 0);
         while (_opening.Count > 0 && Gather - SingleInstance.Quiet is var left && left > TimeSpan.Zero) await Task.Delay(left);
         await PlayOpenedAsync();
+        _library.ChooseLast();
     }
 
     private async Task PlayOpenedAsync()
@@ -352,7 +357,7 @@ public sealed partial class MainWindow : Window
     private void ShowNotice(string text)
     {
         NoticeText.Text = text;
-        Notice.Opacity = 1;
+        Notice.Show();
         _noticeTimer.Stop();
         _noticeTimer.Start();
     }
@@ -375,7 +380,7 @@ public sealed partial class MainWindow : Window
         new(() => s.KeyVolumeDown, () => NowPlaying.StepVolume(-1), true),
         new(() => s.KeyMute, NowPlaying.ToggleMute),
         new(() => s.KeyOrderNormal, () => { player.Shuffle = false; ShowNotice(Strings.ShuffleOff); }),
-        new(() => s.KeyOrderShuffle, () => { player.Shuffle = true; ShowNotice(Strings.Shuffle); }),
+        new(() => s.KeyOrderShuffle, () => { player.Shuffle = true; ShowNotice(Strings.ShuffleOn); }),
         new(() => s.KeyRepeat, () =>
         {
             player.Repeat = (RepeatMode)(((int)player.Repeat + 1) % 3);

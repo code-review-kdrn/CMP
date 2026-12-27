@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Microsoft.Win32;
 using MusicPlayer.Library;
+using MusicPlayer.Windowing;
 using Windows.Win32;
 using Windows.Win32.Foundation;
 using Windows.Win32.System.Com;
@@ -13,9 +14,9 @@ namespace MusicPlayer.Settings;
 /// <summary>
 /// 음악 파일의 연결 프로그램을 이 플레이어로 바꾼다. 윈도우는 앱이 기본 앱을 직접 바꾸는 것을 막으므로,
 /// 윈도우 설정의 기본 앱 화면을 열어 사용자가 하듯이 형식마다 CMP를 고르고 '기본값 설정'을 누른다.
-/// 화면 구성은 윈도우 11 기준이며, 달라져서 실패하면 설정 화면을 열어 둔 채 남은 형식을 알려준다.
+/// 화면 구성이 달라져서 실패하면 설정 화면을 열어 둔 채 남은 형식을 알려준다. 여기는 윈도우 11 기준이고, 윈도우 10은 FileLinks.Windows10.cs에 있다.
 /// </summary>
-public static class FileLinks
+public static partial class FileLinks
 {
     // 설치 파일(tools/setup.iss)이 등록한 이름과 같아야 한다
     internal const string AppId = "MusicPlayerPC";
@@ -49,12 +50,13 @@ public static class FileLinks
         if (todo.Length == 0) return [];
 
         var openBefore = Windows(FrameClass).ToHashSet();
-        Process.Start(new ProcessStartInfo($"ms-settings:defaultapps?registeredAppUser={AppId}") { UseShellExecute = true });
+        Process.Start(new ProcessStartInfo("ms-settings:defaultapps" + (GlassWindow.IsWindows11 ? $"?registeredAppUser={AppId}" : "")) { UseShellExecute = true });
         var ui = (IUIAutomation)new CUIAutomation();
-        HWND settings = default;
+        HWND settings = GlassWindow.IsWindows11 ? default : OpenPageOn10(ui);
+        if (settings.IsNull && !GlassWindow.IsWindows11) return todo;
         foreach (string format in todo)
         {
-            if (Link(ui, format, ref settings)) linked?.Invoke();
+            if (GlassWindow.IsWindows11 ? Link(ui, format, ref settings) : LinkOn10(ui, format, settings)) linked?.Invoke();
             else if (settings.IsNull) break;        // 화면 구성이 다른 윈도우라 나머지도 안 된다
         }
         var left = todo.Where(f => !IsLinked(f)).ToArray();
@@ -113,13 +115,8 @@ public static class FileLinks
                 if (bridge.IsNull || site.IsNull) continue;
                 content = ui.ElementFromHandle(site);
                 if (Find(ui, content, "HeaderTextBlock")?.CurrentName.ToString() is not { } header || !Mentions(header, format)) continue;      // 다른 형식의 창
-                var items = content.FindAll(TreeScope.TreeScope_Descendants,
-                    ui.CreatePropertyCondition(UIA_PROPERTY_ID.UIA_ControlTypePropertyId, (int)UIA_CONTROLTYPE_ID.UIA_ListItemControlTypeId));
-                for (int i = 0; i < items.Length; i++)
-                {
-                    string name = items.GetElement(i).CurrentName.ToString();
-                    if (IsThisApp(name)) return items.GetElement(i);
-                }
+                foreach (var item in All(ui, content, UIA_CONTROLTYPE_ID.UIA_ListItemControlTypeId))
+                    if (IsThisApp(item.CurrentName.ToString())) return item;
             }
             return null;
         });
@@ -161,6 +158,12 @@ public static class FileLinks
 
     private static IUIAutomationElement? Find(IUIAutomation ui, IUIAutomationElement within, string automationId) =>
         within.FindFirst(TreeScope.TreeScope_Descendants, ui.CreatePropertyCondition(UIA_PROPERTY_ID.UIA_AutomationIdPropertyId, automationId));
+
+    private static IEnumerable<IUIAutomationElement> All(IUIAutomation ui, IUIAutomationElement within, UIA_CONTROLTYPE_ID type)
+    {
+        var found = within.FindAll(TreeScope.TreeScope_Descendants, ui.CreatePropertyCondition(UIA_PROPERTY_ID.UIA_ControlTypePropertyId, (int)type));
+        for (int i = 0; i < found.Length; i++) yield return found.GetElement(i);
+    }
 
     private static T Pattern<T>(IUIAutomationElement element, UIA_PATTERN_ID id) => (T)element.GetCurrentPattern(id);
 

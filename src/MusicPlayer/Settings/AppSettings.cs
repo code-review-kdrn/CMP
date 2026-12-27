@@ -77,6 +77,8 @@ public sealed class AppSettings : INotifyPropertyChanged
     public RepeatMode Repeat { get; set => Set(ref field, value); }
     /// <summary>재생목록에 넣은 음악 파일.</summary>
     public List<string> Files { get; set => Set(ref field, value); } = [];
+    /// <summary>파일이 없어졌지만 목록에 그대로 두기로 한 곡. 다시 묻지 않는다.</summary>
+    public List<string> KeptMissing { get; set => Set(ref field, value); } = [];
     /// <summary>마지막으로 재생 화면에 있던 곡.</summary>
     public string? CurrentFile { get; set => Set(ref field, value); }
 
@@ -110,11 +112,12 @@ public sealed class AppSettings : INotifyPropertyChanged
 
     // ------------------------------------------------------------ 파일
 
-    private static string FilePath => PathIn("CMP");
-    private static string OldFilePath => PathIn("MusicPlayerPC");      // 1.0.42까지 쓰던 곳
+    private static string FilePath => PathOf("settings.json");
+    private static string OldFilePath => PathOf("settings.json", "MusicPlayerPC");      // 1.0.42까지 쓰던 곳
 
-    private static string PathIn(string folder) => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), folder, "settings.json");
+    /// <summary>프로그램이 저장하는 파일이 있을 곳.</summary>
+    internal static string PathOf(string file, string folder = "CMP") => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), folder, file);
 
     public static AppSettings Load()
     {
@@ -130,15 +133,18 @@ public sealed class AppSettings : INotifyPropertyChanged
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { return new(); }
     }
 
-    public void Save()
+    public void Save() => Write(FilePath, JsonSerializer.Serialize(this));
+
+    /// <summary>파일을 쓴다. 쓸 수 없으면 그냥 넘어간다.</summary>
+    internal static void Write(string path, string text)
     {
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             // 쓰는 도중에 꺼져도 설정과 재생목록을 잃지 않게, 다 쓴 다음 바꿔치기한다
-            string temp = FilePath + ".tmp";
-            File.WriteAllText(temp, JsonSerializer.Serialize(this));
-            File.Move(temp, FilePath, true);
+            string temp = path + ".tmp";
+            File.WriteAllText(temp, text);
+            File.Move(temp, path, true);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }

@@ -5,13 +5,16 @@ IUIAutomationElementArray
 IUIAutomationInvokePattern
 IUIAutomationSelectionItemPattern
 IUIAutomationScrollItemPattern
+IUIAutomationExpandCollapsePattern
 UIA_PROPERTY_ID
 UIA_CONTROLTYPE_ID
 UIA_PATTERN_ID
 FindWindowEx
 IsWindowVisible
 PostMessage
+GetForegroundWindow
 SetForegroundWindow
+SendInput
 WM_CLOSE
 AssocQueryString
 MessageBox
