@@ -61,6 +61,11 @@ public sealed partial class PlaylistView : UserControl
         void TakeOver() { HideInfo(); _scroll?.Stop(); }
     }
 
+    /// <summary>파일을 골라 넣겠다고 버튼을 눌렀다.</summary>
+    public event Action? AddRequested;
+    /// <summary>잠깐 띄워 알릴 말.</summary>
+    public event Action<string>? Noticed;
+
     public void Attach(Player player, MusicLibrary library, AppSettings settings, Theme theme)
     {
         _player = player;
@@ -79,6 +84,11 @@ public sealed partial class PlaylistView : UserControl
             }
         };
         TrackList.ItemsSource = player.Tracks;
+        Saved.Attach(player);
+        Saved.LoadRequested += LoadSaved;
+        Saved.Noticed += text => Noticed?.Invoke(text);
+        Saved.Finished += SavedFlyout.Hide;
+        SavedFlyout.Closed += (_, _) => SavedButton.Focus(FocusState.Pointer);      // 검색창으로 넘어가면 단축키를 쓸 수 없다
         player.TrackChanged += () =>
         {
             if (_browsing && !_jump) return;        // 고르고 있는 곡이 달아나지 않게 둔다
@@ -152,6 +162,29 @@ public sealed partial class PlaylistView : UserControl
 
     private bool Searching => _words.Length > 0;
 
+    // 목록이 좁으면 검색창은 돋보기를 눌렀을 때만 다른 버튼 자리까지 넓게 나온다. 찾는 말이 남아 있는 동안에는 그대로 보인다
+    private void PlaceTools(bool open)
+    {
+        open |= !_simple || SearchBox.Text.Length > 0;
+        SearchBox.Visibility = SearchIcon.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        FindButton.Visibility = open ? Visibility.Collapsed : Visibility.Visible;
+        Tools.Visibility = _simple && open ? Visibility.Collapsed : Visibility.Visible;
+        Grid.SetColumnSpan(SearchBox, _simple ? 2 : 1);
+    }
+
+    private void Find_Click(object sender, RoutedEventArgs e)
+    {
+        PlaceTools(true);
+        SearchBox.UpdateLayout();
+        SearchBox.Focus(FocusState.Programmatic);
+    }
+
+    // 오른쪽 버튼 메뉴로 포커스가 넘어간 것이면, 붙여 넣을 수 있게 그대로 둔다
+    private void SearchBox_LostFocus(object sender, RoutedEventArgs e)
+    {
+        if (SearchBox.ContextFlyout is not { IsOpen: true }) PlaceTools(false);
+    }
+
     private void SearchBox_TextChanged(object sender, TextChangedEventArgs e)
     {
         _searchTimer.Stop();
@@ -172,6 +205,7 @@ public sealed partial class PlaylistView : UserControl
                 SearchBox.Text = "";
                 Search();
                 LeaveSearchBox();
+                PlaceTools(false);      // 목록이 비어 있으면 포커스가 옮겨지지 않는다
                 break;
             default: return;
         }
@@ -195,6 +229,7 @@ public sealed partial class PlaylistView : UserControl
         _words = words;
         ShowTracks();
         ShowHints();
+        if (SearchBox.FocusState == FocusState.Unfocused) PlaceTools(false);        // 재생목록을 불러오는 등으로 찾는 말을 지웠다
         if (!Searching && _player.Current is { } track) { _jump = true; BringToCenter(track); }     // 다 찾았으면 지금 곡이 있는 곳으로 돌아간다
     }
 
@@ -235,14 +270,39 @@ public sealed partial class PlaylistView : UserControl
 
     private void Sort_Click(object sender, RoutedEventArgs e) => Sort();
 
-    // 곡마다 줄이 따로 움직이지 않게 목록을 떼어 놓고 정렬한 다음, 지금 곡이 있는 곳을 보여준다
-    private void Sort()
+    private void Sort() => Rebuild(_library.Sort);
+
+    // ------------------------------------------------------------ 곡 추가와 저장된 재생목록
+
+    private void Add_Click(object sender, RoutedEventArgs e) => AddRequested?.Invoke();
+
+    private void Saved_Click(object sender, RoutedEventArgs e)
+    {
+        if (Saved.Open()) FlyoutBase.ShowAttachedFlyout(SavedButton);
+    }
+
+    private async void LoadSaved(SavedPlaylist playlist)
+    {
+        Noticed?.Invoke(Strings.LoadingPlaylist);
+        await _library.ReplaceAsync(playlist.Files, change =>
+        {
+            SearchBox.Text = "";
+            Search();
+            Rebuild(change);
+        });
+        Noticed?.Invoke(Strings.PlaylistLoaded(playlist.Name));
+        await _library.CheckAsync();
+    }
+
+    // 여러 곡이 한꺼번에 바뀔 때, 곡마다 줄이 따로 움직이지 않게 목록을 떼어 놓고 바꾼 다음 지금 곡이 있는 곳을 보여준다
+    private void Rebuild(Action change)
     {
         HideInfo();
         _scroll?.Stop();
         TrackList.ItemsSource = null;
-        _library.Sort();
+        change();
         ShowTracks();
+        ShowHints();
         if (_player.Current is { } track) { _jump = true; BringToCenter(track); }
     }
 
@@ -255,6 +315,7 @@ public sealed partial class PlaylistView : UserControl
         if (simple == _simple || Visibility != Visibility.Visible) return;
         _simple = simple;
         ReservedBadge.Visibility = simple ? Visibility.Collapsed : Visibility.Visible;
+        PlaceTools(SearchBox.FocusState != FocusState.Unfocused);
         BuildRows();
     }
 
@@ -458,17 +519,10 @@ public sealed partial class PlaylistView : UserControl
         RefreshFound();
     }
 
-    /// <summary>여러 곡을 한꺼번에 뺀다. 곡마다 줄이 따로 움직이지 않게 목록을 떼어 놓는다.</summary>
+    /// <summary>여러 곡을 한꺼번에 뺀다.</summary>
     public void TakeOut(List<Track> tracks)
     {
-        if (tracks.Count == 0) return;
-        HideInfo();
-        _scroll?.Stop();
-        TrackList.ItemsSource = null;
-        _library.Remove(tracks);
-        ShowTracks();
-        ShowHints();
-        if (_player.Current is { } track) { _jump = true; BringToCenter(track); }
+        if (tracks.Count > 0) Rebuild(() => _library.Remove(tracks));
     }
 
     // 찾는 중이어도 보이는 곡만이 아니라 전체를 비운다

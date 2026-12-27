@@ -11,6 +11,7 @@ public sealed partial class SettingEditorSelector : DataTemplateSelector
     public DataTemplate? Choice { get; set; }
     public DataTemplate? Shortcut { get; set; }
     public DataTemplate? Link { get; set; }
+    public DataTemplate? Backup { get; set; }
     public DataTemplate? Info { get; set; }
     public DataTemplate? Version { get; set; }
 
@@ -21,6 +22,7 @@ public sealed partial class SettingEditorSelector : DataTemplateSelector
         ChoiceSetting => Choice,
         ShortcutSetting => Shortcut,
         LinkSetting => Link,
+        BackupSetting => Backup,
         InfoSetting => Info,
         VersionSetting => Version,
         _ => null,

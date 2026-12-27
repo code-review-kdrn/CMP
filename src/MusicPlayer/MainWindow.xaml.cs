@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.Windows.Storage.Pickers;
 using MusicPlayer.Appearance;
 using MusicPlayer.Controls;
 using MusicPlayer.Library;
@@ -40,6 +41,7 @@ public sealed partial class MainWindow : Window
     private readonly DispatcherTimer _restTimer = new() { Interval = TimeSpan.FromSeconds(0.5) };
     private SettingsWindow? _settingsWindow;
     private bool _compact;
+    private bool _choosing;                     // 파일 선택 창이 떠 있다
     private bool _tabbing;                      // Tab으로 버튼 사이를 옮겨 다니는 중
     private WindowBounds? _full, _mini;         // 큰 창과 납작한 창을 서로 바꾸기 전의 자리. 바꾼 적이 없으면 null
     private WindowBounds _bounds = new(0, 0, 0, 0);     // 최대화·최소화하지 않았을 때의 크기와 위치
@@ -64,6 +66,9 @@ public sealed partial class MainWindow : Window
         NowPlaying.Attach(player, settings, theme);
         Playlist.Attach(player, library, settings, theme);
         Missing.Attach(library, Playlist);
+        NowPlaying.Noticed += ShowNotice;
+        Playlist.Noticed += ShowNotice;
+        Playlist.AddRequested += ChooseFiles;
         _noticeTimer.Tick += (_, _) => { _noticeTimer.Stop(); Notice.Hide(); };
 
         // 짧은 일이 잇달아 끝나고 시작될 때 깜빡이지 않게, 조금 더 돌다가 멈춘다
@@ -98,6 +103,7 @@ public sealed partial class MainWindow : Window
         player.ModeChanged += SaveSoon;
         player.TrackChanged += SaveSoon;
         player.StateChanged += SaveSoon;
+        player.StateChanged += () => { if (player.IsPlaying) settings.PlayedFile = player.Current!.FilePath; };
 
         Closed += (_, _) =>
         {
@@ -314,14 +320,39 @@ public sealed partial class MainWindow : Window
         try
         {
             var items = await e.DataView.GetStorageItemsAsync();
-            ShowNotice(Strings.Adding);
-            int added = await _library.AddAsync(items.Select(i => i.Path), false, before);
-            ShowNotice(added > 0 ? Strings.Added(added) : Strings.NothingAdded);
+            await AddAsync(items.Select(i => i.Path), before);
         }
         catch (Exception ex)    // 압축 파일 안의 항목처럼 읽을 수 없는 것을 놓은 경우
         {
             ShowNotice(Strings.CannotAdd(Reasons.Of(ex)));
         }
+    }
+
+    // 파일 선택 창을 최근에 재생한 곡이 있는 폴더에서 연다. 그런 곳이 없으면 음악 폴더에서 연다
+    private async void ChooseFiles()
+    {
+        if (_choosing) return;
+        _choosing = true;
+        try
+        {
+            var picker = new FileOpenPicker(AppWindow.Id) { Title = Strings.AddToPlaylist, CommitButtonText = Strings.Add, SuggestedStartLocation = PickerLocationId.MusicLibrary };
+            picker.FileTypeChoices.Add(Strings.MusicFiles, [.. Track.Formats]);
+            if (await _library.RecentFolderAsync() is { } folder) picker.SuggestedFolder = folder;
+            var files = await picker.PickMultipleFilesAsync();
+            if (files.Count > 0) await AddAsync(files.Select(f => f.Path));
+        }
+        catch (Exception ex)
+        {
+            ShowNotice(Strings.CannotAdd(Reasons.Of(ex)));
+        }
+        finally { _choosing = false; }
+    }
+
+    private async Task AddAsync(IEnumerable<string> paths, Track? before = null)
+    {
+        ShowNotice(Strings.Adding);
+        int added = await _library.AddAsync(paths, false, before);
+        ShowNotice(added > 0 ? Strings.Added(added) : Strings.NothingAdded);
     }
 
     // 파일을 열어 켜진 것이면, 소리가 빨리 나게 지난 목록을 불러오거나 화면이 나오기를 기다리지 않고 먼저 재생한다.
@@ -379,14 +410,10 @@ public sealed partial class MainWindow : Window
         new(() => s.KeyVolumeUp, () => NowPlaying.StepVolume(1), true),
         new(() => s.KeyVolumeDown, () => NowPlaying.StepVolume(-1), true),
         new(() => s.KeyMute, NowPlaying.ToggleMute),
-        new(() => s.KeyOrderNormal, () => { player.Shuffle = false; ShowNotice(Strings.ShuffleOff); }),
-        new(() => s.KeyOrderShuffle, () => { player.Shuffle = true; ShowNotice(Strings.ShuffleOn); }),
-        new(() => s.KeyRepeat, () =>
-        {
-            player.Repeat = (RepeatMode)(((int)player.Repeat + 1) % 3);
-            ShowNotice(player.Repeat switch { RepeatMode.All => Strings.RepeatAll, RepeatMode.One => Strings.RepeatOne, _ => Strings.RepeatOff });
-        }),
-        new(() => s.KeyLyrics, () => { if (!NowPlaying.ToggleLyrics() && !_compact) ShowNotice(Strings.NoLyricsNotice); }),
+        new(() => s.KeyOrderNormal, () => NowPlaying.SetShuffle(false)),
+        new(() => s.KeyOrderShuffle, () => NowPlaying.SetShuffle(true)),
+        new(() => s.KeyRepeat, NowPlaying.ChangeRepeat),
+        new(() => s.KeyLyrics, NowPlaying.ToggleLyrics),
     ];
 
     // 목록이나 버튼에 포커스가 있어도 단축키가 먼저다

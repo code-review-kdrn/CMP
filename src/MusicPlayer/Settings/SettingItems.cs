@@ -150,6 +150,15 @@ public sealed class VersionSetting : SettingItem
     public void Open() => Updates.OpenPage();
 }
 
+/// <summary>설정과 재생목록을 파일로 내보내거나 가져오는 버튼 (<see cref="BackupEditor"/>).</summary>
+/// <param name="imports">true면 가져오기, false면 내보내기.</param>
+public sealed class BackupSetting(AppSettings settings, bool imports) : SettingItem
+{
+    public AppSettings Settings { get; } = settings;
+    public bool Imports { get; } = imports;
+    public string Button => Imports ? Strings.Import : Strings.Export;
+}
+
 /// <summary>켬/끔.</summary>
 public sealed class ToggleSetting(AppSettings settings, Expression<Func<AppSettings, bool>> property)
     : SettingItem<bool>(settings, property);

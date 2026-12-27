@@ -81,6 +81,8 @@ public sealed class AppSettings : INotifyPropertyChanged
     public List<string> KeptMissing { get; set => Set(ref field, value); } = [];
     /// <summary>마지막으로 재생 화면에 있던 곡.</summary>
     public string? CurrentFile { get; set => Set(ref field, value); }
+    /// <summary>마지막으로 재생한 곡. 목록에서 빠져도 남는다. 곡을 추가할 때 이 곡이 있는 폴더부터 보여준다.</summary>
+    public string? PlayedFile { get; set => Set(ref field, value); }
 
     // 새 버전이 있다는 표시를 눌러서 지운 버전. 더 새로운 버전이 나오면 다시 표시한다
     public string? UpdateSeenInPlayer { get; set => Set(ref field, value); }
@@ -135,8 +137,8 @@ public sealed class AppSettings : INotifyPropertyChanged
 
     public void Save() => Write(FilePath, JsonSerializer.Serialize(this));
 
-    /// <summary>파일을 쓴다. 쓸 수 없으면 그냥 넘어간다.</summary>
-    internal static void Write(string path, string text)
+    /// <summary>파일을 쓴다. 쓸 수 없으면 그대로 두고 false.</summary>
+    internal static bool Write(string path, string text)
     {
         try
         {
@@ -145,7 +147,8 @@ public sealed class AppSettings : INotifyPropertyChanged
             string temp = path + ".tmp";
             File.WriteAllText(temp, text);
             File.Move(temp, path, true);
+            return true;
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
     }
 }

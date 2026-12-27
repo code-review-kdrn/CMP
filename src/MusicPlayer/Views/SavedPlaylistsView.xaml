@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="MusicPlayer.Views.SavedPlaylistsView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:text="using:MusicPlayer.Localization"
+    xmlns:views="using:MusicPlayer.Views"
+    Width="300">
+
+    <!-- 무엇을 물을 때는 목록 대신 질문만 보인다 -->
+    <Grid>
+        <StackPanel x:Name="ListPage">
+            <TextBlock Text="{x:Bind text:Strings.SavedPlaylists}" Style="{StaticResource PopupTitle}" />
+            <Grid Margin="0,12,0,0" ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBox x:Name="NameBox" PlaceholderText="{x:Bind text:Strings.NewPlaylistName}" MaxLength="60" IsSpellCheckEnabled="False" KeyDown="NameBox_KeyDown" TextChanged="NameBox_TextChanged"
+                         AutomationProperties.Name="{x:Bind text:Strings.NewPlaylistName}" />
+                <Button x:Name="SaveButton" Grid.Column="1" MinWidth="64" VerticalAlignment="Stretch" Content="{x:Bind text:Strings.Save}" Click="Save_Click" />
+            </Grid>
+            <TextBlock x:Name="SaveHint" Style="{StaticResource PopupText}" FontSize="12" Margin="0,6,0,0" />
+            <Rectangle Height="1" Margin="-16,14,-16,8" Fill="#1EFFFFFF" />
+            <TextBlock x:Name="NothingHint" Text="{x:Bind text:Strings.NoSavedPlaylists}" Style="{StaticResource PopupText}" Margin="0,6,0,4" />
+            <!-- 스크롤바가 버튼을 가리지 않게 오른쪽을 비운다 -->
+            <ScrollViewer x:Name="RowScroll" MaxHeight="288" Margin="-10,0,-14,-6" Padding="0,0,12,0">
+                <ItemsControl x:Name="Rows" IsTabStop="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="views:SavedRow">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="10,6" Background="Transparent" BorderThickness="0" Click="Load_Click"
+                                        ToolTipService.ToolTip="{x:Bind Saved.Name}" AutomationProperties.Name="{x:Bind Saved.Name}">
+                                    <Grid ColumnSpacing="8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{x:Bind Saved.Name}" MaxWidth="180" FontSize="14" TextTrimming="CharacterEllipsis" Foreground="{StaticResource TextStrong}" />
+                                        <!-- 지금 재생목록과 같은 것 -->
+                                        <Ellipse Grid.Column="1" Width="5" Height="5" HorizontalAlignment="Left" VerticalAlignment="Center" Fill="{StaticResource OnDot}" Visibility="{x:Bind IsNow}" />
+                                        <TextBlock Grid.Column="1" Text="{x:Bind Count}" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12" Foreground="{StaticResource TextSoft}" />
+                                    </Grid>
+                                </Button>
+                                <Button Grid.Column="1" Style="{StaticResource IconButton}" Width="32" Height="32" FontSize="13" Content="&#xE74E;" IsEnabled="{x:Bind CanReplace}" Click="Replace_Click"
+                                        ToolTipService.ToolTip="{x:Bind text:Strings.ReplacePlaylist}" AutomationProperties.Name="{x:Bind text:Strings.ReplacePlaylist}" />
+                                <Button Grid.Column="2" Style="{StaticResource IconButton}" Width="32" Height="32" FontSize="13" Content="&#xE74D;" Click="Delete_Click"
+                                        ToolTipService.ToolTip="{x:Bind text:Strings.DeletePlaylist}" AutomationProperties.Name="{x:Bind text:Strings.DeletePlaylist}" />
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </StackPanel>
+
+        <StackPanel x:Name="AskPage" Visibility="Collapsed">
+            <TextBlock x:Name="Question" Style="{StaticResource PopupTitle}" />
+            <TextBlock x:Name="Detail" Style="{StaticResource PopupText}" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,14,0,0">
+                <Button x:Name="CancelButton" MinWidth="76" Content="{x:Bind text:Strings.Cancel}" Click="Cancel_Click" />
+                <Button x:Name="AnswerButton" MinWidth="76" Click="Answer_Click" />
+            </StackPanel>
+        </StackPanel>
+    </Grid>
+</UserControl>

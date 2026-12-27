@@ -92,14 +92,14 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!-- 곡 찾기와 정렬. 목록의 줄과 좌우를 맞춘다 -->
+        <!-- 곡 찾기와 목록 버튼. 목록의 줄과 좌우를 맞춘다. 좁으면 검색창 대신 돋보기만 보이고, 누르면 다른 버튼을 숨기고 검색창이 나온다 (PlaceTools) -->
         <Grid Margin="24,2,11,10" ColumnSpacing="6">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <TextBox x:Name="SearchBox" PlaceholderText="{x:Bind text:Strings.SearchPlaylist}" FontSize="13" MinHeight="34" Padding="38,7,8,6" CornerRadius="17" MaxLength="100" IsSpellCheckEnabled="False"
-                     TextChanged="SearchBox_TextChanged" PreviewKeyDown="SearchBox_PreviewKeyDown" AutomationProperties.Name="{x:Bind text:Strings.SearchPlaylist}">
+                     TextChanged="SearchBox_TextChanged" PreviewKeyDown="SearchBox_PreviewKeyDown" LostFocus="SearchBox_LostFocus" AutomationProperties.Name="{x:Bind text:Strings.SearchPlaylist}">
                 <TextBox.Resources>
                     <SolidColorBrush x:Key="TextControlBackground" Color="#1CFFFFFF" />
                     <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#28FFFFFF" />
@@ -116,9 +116,23 @@
                     <Thickness x:Key="TextControlBorderThemeThicknessFocused">1</Thickness>
                 </TextBox.Resources>
             </TextBox>
-            <FontIcon Glyph="&#xE721;" FontSize="14" Margin="14,0,0,0" HorizontalAlignment="Left" Opacity="0.7" IsHitTestVisible="False" />
-            <Button x:Name="SortButton" Grid.Column="1" Style="{StaticResource IconButton}" Width="34" Height="34" FontSize="15" Content="&#xE8CB;" Click="Sort_Click"
-                    ToolTipService.ToolTip="{x:Bind text:Strings.SortAgain}" AutomationProperties.Name="{x:Bind text:Strings.SortAgain}" />
+            <FontIcon x:Name="SearchIcon" Glyph="&#xE721;" FontSize="14" Margin="14,0,0,0" HorizontalAlignment="Left" Opacity="0.7" IsHitTestVisible="False" />
+            <Button x:Name="FindButton" Style="{StaticResource IconButton}" Width="34" Height="34" FontSize="15" HorizontalAlignment="Left" Content="&#xE721;" Visibility="Collapsed" Click="Find_Click"
+                    ToolTipService.ToolTip="{x:Bind text:Strings.SearchPlaylist}" AutomationProperties.Name="{x:Bind text:Strings.SearchPlaylist}" />
+            <StackPanel x:Name="Tools" Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="2">
+                <Button x:Name="SortButton" Style="{StaticResource IconButton}" Width="34" Height="34" FontSize="15" Content="&#xE8CB;" Click="Sort_Click"
+                        ToolTipService.ToolTip="{x:Bind text:Strings.SortAgain}" AutomationProperties.Name="{x:Bind text:Strings.SortAgain}" />
+                <Button Style="{StaticResource IconButton}" Width="34" Height="34" FontSize="15" Content="&#xE8B7;" Click="Add_Click"
+                        ToolTipService.ToolTip="{x:Bind text:Strings.ChooseFiles}" AutomationProperties.Name="{x:Bind text:Strings.ChooseFiles}" />
+                <Button x:Name="SavedButton" Style="{StaticResource IconButton}" Width="34" Height="34" FontSize="15" Content="&#xE8F1;" Click="Saved_Click"
+                        ToolTipService.ToolTip="{x:Bind text:Strings.SavedPlaylistsHint}" AutomationProperties.Name="{x:Bind text:Strings.SavedPlaylistsHint}">
+                    <FlyoutBase.AttachedFlyout>
+                        <Flyout x:Name="SavedFlyout" Placement="BottomEdgeAlignedRight">
+                            <views:SavedPlaylistsView x:Name="Saved" />
+                        </Flyout>
+                    </FlyoutBase.AttachedFlyout>
+                </Button>
+            </StackPanel>
         </Grid>
 
         <!-- 파일을 끌어오는 동안 위아래에 자리를 비켜 준다 (PlaylistDrop) -->

@@ -34,11 +34,11 @@ public static class SettingsCatalog
             ]),
             new(Strings.PlaylistSection,
             [
-                new ToggleSetting(s, x => x.ShowListArt) { Label = Strings.ShowListArt, Description = Strings.ShowListArtHint },
+                new ToggleSetting(s, x => x.ShowListArt) { Label = Strings.ShowListArt },
                 new ToggleSetting(s, x => x.SmoothScroll) { Label = Strings.SmoothScroll, Description = Strings.SmoothScrollHint },
                 // 모양을 되돌리려다 직접 맞춘 곡 순서까지 바뀌지 않게, 기본값으로 되돌리지 않는다
                 new ChoiceSetting(s, x => x.SortBy, [new(PlaylistOrder.ByArtist, Strings.ArtistName), new(PlaylistOrder.ByTitle, Strings.SongTitle)])
-                    { Label = Strings.SortBy, Description = Strings.SortByHint, KeepOnReset = true },
+                    { Label = Strings.SortBy, KeepOnReset = true },
                 new ChoiceSetting(s, x => x.SortDirection, [new(PlaylistOrder.Ascending, Strings.Ascending), new(PlaylistOrder.Descending, Strings.Descending)])
                     { Label = Strings.SortDirection, KeepOnReset = true },
             ]),
@@ -75,7 +75,7 @@ public static class SettingsCatalog
             ]),
             new(Strings.Screen,
             [
-                new ShortcutSetting(s, x => x.KeyLyrics) { Label = Strings.ShowLyrics, Description = Strings.LyricsHint },
+                new ShortcutSetting(s, x => x.KeyLyrics) { Label = Strings.ShowLyrics },
             ]),
         ]),
         new(Strings.Window, "\uE737",
@@ -91,6 +91,11 @@ public static class SettingsCatalog
             [
                 new ChoiceSetting(s, x => x.Language, [new(Languages.System, Strings.SystemLanguage), .. Languages.All.Select(l => new Choice(l.Id, l.Name))])
                     { Label = Strings.DisplayLanguage },
+            ]),
+            new(Strings.BackupSection,
+            [
+                new BackupSetting(s, false) { Label = Strings.ExportBackup, Description = Strings.ExportHint },
+                new BackupSetting(s, true) { Label = Strings.ImportBackup, Description = Strings.ImportHint },
             ]),
             new(Strings.FileLinks,
                 FileLinks.Available

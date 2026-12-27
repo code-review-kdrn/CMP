@@ -96,6 +96,9 @@ public sealed partial class NowPlayingView : UserControl
         ShowVolume();
     }
 
+    /// <summary>잠깐 띄워 알릴 말. 버튼을 누르든 단축키를 누르든 똑같이 알리도록, 알릴 것이 있는 조작은 모두 여기서 한다.</summary>
+    public event Action<string>? Noticed;
+
     /// <summary>창이 닫힐 때 화면 갱신을 멈춘다.</summary>
     public void Stop()
     {
@@ -137,7 +140,7 @@ public sealed partial class NowPlayingView : UserControl
         WaveRow.Height = new GridLength(Wave.Visibility == Visibility.Collapsed ? 0 : c || height < 620 ? 62 : 98);
         PlayButton.Width = PlayButton.Height = c ? 52 : 68;
         PlayButton.FontSize = c ? 28 : 36;
-        LyricsButton.Visibility = c ? Visibility.Collapsed : Visibility.Visible;
+        LyricsArea.Visibility = c ? Visibility.Collapsed : Visibility.Visible;
         PlaceArt();
     }
 
@@ -274,8 +277,12 @@ public sealed partial class NowPlayingView : UserControl
 
     private void AutoScroll_Click(object sender, RoutedEventArgs e) => _settings.AutoScrollLyrics = AutoScrollButton.IsChecked == true;
 
-    private void ShowLyricsLabel() =>
+    // 꺼진 버튼에는 툴팁이 뜨지 않으므로 버튼을 감싼 자리에 붙인다
+    private void ShowLyricsLabel()
+    {
         LyricsButton.SetLabel(!_hasLyrics ? Strings.NoLyrics : _settings.ShowLyrics ? Strings.HideLyrics : Strings.ShowLyrics);
+        ToolTipService.SetToolTip(LyricsArea, _hasLyrics ? null : Strings.NoLyrics);
+    }
 
     private void MoveArt(object? sender, object e)
     {
@@ -294,12 +301,18 @@ public sealed partial class NowPlayingView : UserControl
 
     private void Lyrics_Click(object sender, RoutedEventArgs e) => ToggleLyrics();
 
-    /// <summary>가사를 여닫는다. 가사가 없는 곡이거나 납작한 창이면 그대로 두고 false.</summary>
-    public bool ToggleLyrics()
+    // 가사가 없는 곡이라 꺼져 있는 버튼을 누른 것도 여기로 온다
+    private void LyricsArea_Tapped(object sender, TappedRoutedEventArgs e)
     {
-        if (!_hasLyrics || _compact) return false;
-        _settings.ShowLyrics = !_settings.ShowLyrics;
-        return true;
+        if (!LyricsButton.IsEnabled) ToggleLyrics();
+    }
+
+    /// <summary>가사를 여닫는다. 가사가 없는 곡이면 그렇다고 알린다. 납작한 창에서는 아무 일도 하지 않는다.</summary>
+    public void ToggleLyrics()
+    {
+        if (_compact) return;
+        if (_hasLyrics) _settings.ShowLyrics = !_settings.ShowLyrics;
+        else Noticed?.Invoke(Strings.NoLyricsNotice);
     }
 
     // ------------------------------------------------------------ 재생 상태
@@ -340,16 +353,14 @@ public sealed partial class NowPlayingView : UserControl
     private void ShowMode()
     {
         ShuffleButton.IsChecked = _player.Shuffle;
-        ShuffleButton.SetLabel(_player.Shuffle ? Strings.ShuffleOn : Strings.ShuffleOff);
+        ShuffleButton.SetLabel(ShuffleText);
         RepeatButton.IsChecked = _player.Repeat != RepeatMode.Off;
         RepeatButton.Content = _player.Repeat == RepeatMode.One ? "\uE8ED" : "\uE8EE";
-        RepeatButton.SetLabel(_player.Repeat switch
-        {
-            RepeatMode.All => Strings.RepeatAll,
-            RepeatMode.One => Strings.RepeatOne,
-            _ => Strings.RepeatOff,
-        });
+        RepeatButton.SetLabel(RepeatText);
     }
+
+    private string ShuffleText => _player.Shuffle ? Strings.ShuffleOn : Strings.ShuffleOff;
+    private string RepeatText => _player.Repeat switch { RepeatMode.All => Strings.RepeatAll, RepeatMode.One => Strings.RepeatOne, _ => Strings.RepeatOff };
 
     private void ShowLanguage()
     {
@@ -387,9 +398,21 @@ public sealed partial class NowPlayingView : UserControl
     private void Play_Click(object sender, RoutedEventArgs e) => _player.Toggle();
     private void Next_Click(object sender, RoutedEventArgs e) => _player.Next();
     private void Previous_Click(object sender, RoutedEventArgs e) => _player.Previous();
-    private void Shuffle_Click(object sender, RoutedEventArgs e) => _player.Shuffle = ShuffleButton.IsChecked == true;
+    private void Shuffle_Click(object sender, RoutedEventArgs e) => SetShuffle(ShuffleButton.IsChecked == true);
+    private void Repeat_Click(object sender, RoutedEventArgs e) => ChangeRepeat();
 
-    private void Repeat_Click(object sender, RoutedEventArgs e) => _player.Repeat = (RepeatMode)(((int)_player.Repeat + 1) % 3);
+    public void SetShuffle(bool on)
+    {
+        _player.Shuffle = on;
+        Noticed?.Invoke(ShuffleText);
+    }
+
+    /// <summary>반복을 끔, 전체, 한 곡 순서로 바꾼다.</summary>
+    public void ChangeRepeat()
+    {
+        _player.Repeat = (RepeatMode)(((int)_player.Repeat + 1) % 3);
+        Noticed?.Invoke(RepeatText);
+    }
 
     private void Elapsed_Click(object sender, RoutedEventArgs e) => _settings.ShowRemaining = !_settings.ShowRemaining;
 

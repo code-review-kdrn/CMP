@@ -20,6 +20,7 @@ public static class Strings
     public static string Adding => In("추가하는 중…", "Adding…", "追加中…");
     public static string Added(int count) => In($"{count}곡을 추가했습니다", $"Added {Songs(count)}", $"{count}曲を追加しました");
     public static string Working => In("백그라운드 작업 중", "Working in the background", "バックグラウンドで処理中");
+    public static string Add => In("추가", "Add", "追加");
     public static string NothingAdded => In("새로 추가할 음악 파일이 없습니다", "No new music files to add", "新しく追加できる音楽ファイルがありません");
     public static string CannotAdd(string reason) => In($"추가할 수 없습니다: {reason}", $"Couldn't add: {reason}", $"追加できません: {reason}");
     public static string NoLyricsNotice => In("가사가 없는 곡입니다", "This song has no lyrics", "歌詞のない曲です");
@@ -67,9 +68,12 @@ public static class Strings
     public static string SearchPlaylist => In("재생목록 검색", "Search playlist", "再生リストを検索");
     public static string SortAgain => In("설정기준으로 재정렬", "Sort again using your settings", "設定の順番で並べ替え");
     public static string NoMatch => In("찾는 곡이 없습니다", "No matching songs", "一致する曲がありません");
-    public static string DropHere => In("음악 파일이나 폴더를 여기로 끌어다 놓으세요", "Drop music files or folders here", "音楽ファイルやフォルダーをここにドロップしてください");
+    public static string DropHere => In("음악 파일이나 폴더를 여기로 끌어다 놓거나\n위의 폴더 버튼을 눌러 추가하세요", "Drop music files or folders here,\nor add them with the folder button above",
+        "音楽ファイルやフォルダーをここにドロップするか、\n上のフォルダーボタンから追加してください");
     public static string PlaylistSongs => In("재생목록 곡", "Playlist songs", "再生リストの曲");
     public static string AddToPlaylist => In("재생목록에 추가", "Add to playlist", "再生リストに追加");
+    public static string MusicFiles => In("음악 파일", "Music files", "音楽ファイル");
+    public static string ChooseFiles => In("파일을 골라 추가", "Choose files to add", "ファイルを選んで追加");
     public static string InsertTop => In("맨 위에 넣기", "Add to top", "一番上に追加");
     public static string InsertBottom => In("맨 아래에 넣기", "Add to bottom", "一番下に追加");
     public static string InsertHere => In("여기에 넣기", "Add here", "ここに追加");
@@ -91,6 +95,34 @@ public static class Strings
     public static string SongCount(int count) => In($"{count}곡", Songs(count), $"{count}曲");
     public static string TotalSongs(int count) => In($"총 {count}곡", Songs(count), $"全{count}曲");
     public static string UnknownArtist => In("알 수 없는 아티스트", "Unknown artist", "不明なアーティスト");
+
+    // ------------------------------------------------------------ 저장된 재생목록
+    // 지금 듣는 목록도, 이름을 붙여 저장한 것도 재생목록이라고 부른다
+
+    public static string SavedPlaylists => In("저장된 재생목록", "Saved playlists", "保存した再生リスト");
+    public static string SavedPlaylistsHint => In("재생목록 저장하고 불러오기", "Save and load playlists", "再生リストの保存と読み込み");
+    public static string NewPlaylistName => In("새 재생목록 이름", "New playlist name", "新しい再生リストの名前");
+    public static string Save => In("저장", "Save", "保存");
+    public static string SavesNow(int count) => In($"지금 재생목록의 {count}곡을 저장합니다", $"Saves the {Songs(count)} in the current playlist", $"今の再生リストの{count}曲を保存します");
+    public static string NothingToSave => In("재생목록이 비어 있어 저장할 곡이 없습니다", "The playlist is empty, so there is nothing to save", "再生リストが空なので、保存する曲がありません");
+    public static string NoSavedPlaylists => In("저장된 재생목록이 없습니다", "No saved playlists yet", "保存した再生リストはありません");
+    public static string ReplacePlaylist => In("지금 재생목록으로 바꿔 저장", "Replace with the current playlist", "今の再生リストで上書き保存");
+    public static string DeletePlaylist => In("재생목록 삭제", "Delete playlist", "再生リストを削除");
+    public static string ReplaceQuestion(string name) => In($"'{name}' 재생목록을 지금 목록으로 바꿀까요?", $"Replace \"{name}\" with the current playlist?", $"「{name}」を今の再生リストで上書きしますか？");
+    public static string ReplaceDetail(int old, int now) => In($"저장된 {old}곡 대신 지금 재생목록의 {now}곡이 저장됩니다", $"{Songs(now)} from the current playlist will replace the saved {Songs(old)}", $"保存済みの{old}曲の代わりに、今の再生リストの{now}曲が保存されます");
+    public static string Replace => In("바꾸기", "Replace", "上書き");
+    public static string DeleteQuestion(string name) => In($"'{name}' 재생목록을 삭제할까요?", $"Delete the playlist \"{name}\"?", $"再生リスト「{name}」を削除しますか？");
+    public static string Delete => In("삭제", "Delete", "削除");
+    public static string LoadQuestion(string name) => In($"'{name}' 재생목록을 불러올까요?", $"Load the playlist \"{name}\"?", $"再生リスト「{name}」を読み込みますか？");
+    public static string LoadDetail => In("지금 재생목록은 저장되어 있지 않아 사라집니다", "The current playlist isn't saved and will be lost", "今の再生リストは保存されていないため、失われます");
+    public static string Load => In("불러오기", "Load", "読み込む");
+    public static string Cancel => In("취소", "Cancel", "キャンセル");
+    public static string LoadingPlaylist => In("재생목록을 불러오는 중…", "Loading the playlist…", "再生リストを読み込み中…");
+    public static string PlaylistLoaded(string name) => In($"'{name}' 재생목록을 불러왔습니다", $"Loaded \"{name}\"", $"再生リスト「{name}」を読み込みました");
+    public static string PlaylistSaved(string name) => In($"'{name}' 재생목록을 저장했습니다", $"Saved \"{name}\"", $"再生リスト「{name}」を保存しました");
+    public static string PlaylistDeleted(string name) => In($"'{name}' 재생목록을 삭제했습니다", $"Deleted \"{name}\"", $"再生リスト「{name}」を削除しました");
+    public static string CannotSavePlaylist => In("재생목록을 저장할 수 없습니다", "Couldn't save the playlist", "再生リストを保存できません");
+    public static string CannotOpenPlaylists(string reason) => In($"저장된 재생목록을 열 수 없습니다: {reason}", $"Couldn't open the saved playlists: {reason}", $"保存した再生リストを開けません: {reason}");
 
     // ------------------------------------------------------------ 파일 정보
 
@@ -127,24 +159,16 @@ public static class Strings
     public static string Spectrum => In("스펙트럼", "Spectrum", "スペクトラム");
     public static string SpectrumColor => In("스펙트럼 색", "Spectrum colors", "スペクトラムの色");
     public static string MaxQuality => In("최대 퀄리티", "Maximum quality", "最高品質");
-    public static string MaxQualityHint => In("끄면 빛과 반사를 빼고 덜 자주 움직여, 느린 PC에서 더 가볍습니다",
-        "When off, hides the glow and reflection and moves less often to run lighter on slower PCs",
-        "オフにすると、光と反射をなくして動きを減らし、遅い PC でも軽くなります");
+    public static string MaxQualityHint => In("하드웨어 부하를 줄이고 싶은 경우 끄세요", "Turn off to reduce the load on your hardware", "ハードウェアの負荷を減らしたい場合はオフにしてください");
     public static string TextSize => In("글자 크기", "Text size", "文字サイズ");
     public static string Small => In("작게", "Small", "小");
     public static string Medium => In("보통", "Medium", "中");
     public static string Large => In("크게", "Large", "大");
-    public static string PlaylistSection => In("플레이리스트", "Playlist", "再生リスト");
+    public static string PlaylistSection => In("재생목록", "Playlist", "再生リスト");
     public static string ShowListArt => In("앨범아트 표시", "Show album art", "アルバムアートを表示");
-    public static string ShowListArtHint => In("끄면 앨범아트를 읽지 않고 빈 앨범아트 아이콘으로 보여줍니다",
-        "When off, album art isn't loaded and every song shows a blank cover icon", "オフにすると、アルバムアートを読み込まず、空のアイコンで表示します");
     public static string SmoothScroll => In("스크롤 애니메이션", "Scroll animation", "スクロールアニメーション");
-    public static string SmoothScrollHint => In("끄면 곡이 바뀔 때 스르륵 넘어가지 않고 바로 그 곡을 보여줍니다",
-        "When off, the list jumps straight to the new song instead of gliding to it", "オフにすると、曲が変わったときに滑らかに動かず、すぐにその曲を表示します");
+    public static string SmoothScrollHint => In("곡이 바뀔 때 스크롤 애니메이션이 동작합니다", "Animates scrolling when the song changes", "曲が変わるときにスクロールアニメーションが動作します");
     public static string SortBy => In("정렬 기준", "Sort by", "並べ替えの基準");
-    public static string SortByHint => In("바꾸면 바로 정렬합니다. 나중에 추가한 곡은 검색창 옆 버튼으로 다시 정렬합니다",
-        "Changing this sorts the list right away. Use the button next to the search box to sort songs added later",
-        "変更するとすぐに並べ替えます。後から追加した曲は、検索欄の横のボタンで並べ替えられます");
     public static string ArtistName => In("가수명", "Artist", "アーティスト名");
     public static string SongTitle => In("곡명", "Title", "曲名");
     public static string SortDirection => In("정렬 방향", "Sort order", "並べ替えの方向");
@@ -154,8 +178,7 @@ public static class Strings
     public static string Playback => In("재생", "Playback", "再生");
     public static string Sound => In("소리", "Sound", "サウンド");
     public static string Fade => In("소리 페이드", "Fade sound", "フェード");
-    public static string FadeHint => In("재생, 일시정지, 이전 곡, 다음 곡을 누르면 0.5초 동안 소리가 서서히 바뀝니다",
-        "Play, pause, previous and next change the sound gradually over 0.5 seconds", "再生、一時停止、前の曲、次の曲を押すと、0.5秒かけて音が徐々に変わります");
+    public static string FadeHint => In("재생 상태가 바뀔 때 페이드를 적용합니다", "Applies a fade when the playback state changes", "再生状態が変わるときにフェードを適用します");
 
     public static string Shortcuts => In("단축키", "Shortcuts", "ショートカット");
     public static string PlayPause => In("재생 / 일시정지", "Play / Pause", "再生 / 一時停止");
@@ -167,13 +190,11 @@ public static class Strings
     public static string VolumeDown => In("음량 내리기", "Volume down", "音量を下げる");
     public static string PlayOrder => In("재생 순서", "Play order", "再生順");
     public static string InOrder => In("순서대로", "In order", "順番どおり");
-    public static string InOrderHint => In("셔플을 끕니다. 반복은 그대로 둡니다", "Turns shuffle off. Repeat stays as it is", "シャッフルをオフにします。リピートはそのままです");
-    public static string ShuffleHint => In("모든 곡을 한 번씩 섞어서 재생합니다", "Plays every song once in random order", "すべての曲をランダムな順に1回ずつ再生します");
+    public static string InOrderHint => In("재생목록 순서대로 재생", "Plays in playlist order", "再生リストの順番どおりに再生");
+    public static string ShuffleHint => In("무작위 재생", "Plays in random order", "ランダムに再生");
     public static string ChangeRepeat => In("반복 바꾸기", "Change repeat", "リピートの切り替え");
     public static string ChangeRepeatHint => In("끔 → 전체 → 한 곡", "Off → All → One", "オフ → 全曲 → 1曲");
     public static string Screen => In("화면", "View", "表示");
-    public static string LyricsHint => In("가사가 들어 있는 곡에서 여닫습니다. 납작한 창에서는 쓸 수 없습니다",
-        "Opens and closes lyrics for songs that have them. Not available in the mini window", "歌詞が入っている曲で開閉します。ミニウィンドウでは使えません");
     public static string NoShortcut => In("없음", "None", "なし");
     public static string PressKey => In("키를 누르세요…", "Press a key…", "キー入力待ち…");
     public static string ClearShortcut => In("단축키 없애기", "Clear shortcut", "ショートカットを解除");
@@ -190,8 +211,7 @@ public static class Strings
     public static string SystemLanguage => In("윈도우 언어 따르기", "Same as Windows", "Windows の言語に合わせる");
     public static string FileLinks => In("탐색기 연결", "File associations", "ファイルの関連付け");
     public static string OpenMusicFiles => In("음악 파일을 이 플레이어로 열기", "Open music files with this player", "音楽ファイルをこのプレーヤーで開く");
-    public static string OpenMusicFilesHint => In("윈도우 설정이 열려 저절로 바뀝니다. 끝날 때까지 마우스와 키보드를 쓰지 마세요",
-        "Windows Settings opens and changes on its own. Don't use the mouse or keyboard until it finishes", "Windows の設定が開き、自動で変更されます。終わるまでマウスとキーボードを使わないでください");
+    public static string OpenMusicFilesHint => In("설정을 열고 자동으로 일괄 처리합니다", "Opens Windows Settings and changes them all automatically", "設定を開いて自動で一括処理します");
     // 탐색기 우클릭 메뉴. 설치할 때 쓰는 글자(tools/setup.iss의 PlayHere)와 같게 유지한다
     public static string PlayHere => In("CMP에서 재생", "Play with CMP", "CMP で再生");
     public static string AfterInstall => In("설치한 뒤 쓸 수 있습니다", "Available after installation", "インストール後に使えます");
@@ -207,6 +227,33 @@ public static class Strings
     public static string About => In("정보", "About", "情報");
     public static string Version => In("버전", "Version", "バージョン");
     public static string UpdateAvailable => In("업데이트 가능", "Update available", "アップデートあり");
+
+    // ------------------------------------------------------------ 백업
+
+    public static string BackupSection => In("백업", "Backup", "バックアップ");
+    public static string BackupFile => In("CMP 백업", "CMP backup", "CMP バックアップ");
+    public static string Export => In("내보내기", "Export", "エクスポート");
+    public static string ExportBackup => In("데이터 내보내기", "Export data", "データのエクスポート");
+    public static string ExportHint => In("설정 및 저장된 재생목록 등을 파일로 백업합니다",
+        "Backs up your settings, saved playlists and more to a file",
+        "設定や保存した再生リストなどをファイルにバックアップします");
+    public static string Import => In("가져오기", "Import", "インポート");
+    public static string ImportBackup => In("데이터 가져오기", "Import data", "データのインポート");
+    public static string ImportHint => In("백업된 파일로 상태를 복원하고 재시작합니다", "Restores from a backup file and restarts", "バックアップファイルから状態を復元して再起動します");
+    public static string ImportQuestion => In("이 백업을 가져올까요?", "Import this backup?", "このバックアップをインポートしますか？");
+    public static string ImportReplaces => In("선택한 파일로 상태를 복원하고 재시작합니다", "Restores from the selected file and restarts", "選択したファイルから状態を復元して再起動します");
+    public static string ImportPathsHint => In("복원되는 재생목록은 백업 당시 음원들의 경로를 사용하므로 음원 경로가 달라질 경우 사용할 수 없습니다",
+        "Restored playlists use the music file paths from when the backup was made, so they won't work if those paths have changed",
+        "復元される再生リストはバックアップ時の音楽ファイルのパスを使うため、パスが変わっていると使えません");
+    public static string Exported => In("내보냈습니다", "Exported", "エクスポートしました");
+    public static string CannotExport => In("내보낼 수 없습니다", "Couldn't export", "エクスポートできません");
+    public static string CannotImport => In("가져올 수 없습니다", "Couldn't import", "インポートできません");
+    public static string NothingChanged => In("복원에 실패했습니다. 현재 상태를 유지합니다", "Restore failed. Your current state is unchanged", "復元に失敗しました。現在の状態を維持します");
+    public static string NotBackup => In("CMP 백업 파일이 아니거나 파일이 손상되었습니다", "The file isn't a CMP backup or is damaged", "CMP のバックアップではないか、ファイルが破損しています");
+    public static string NewerBackup => In("상위 버전에서 내보낸 파일입니다.\n업데이트 후 사용해 주세요",
+        "This file was exported from a newer version. Update CMP to use it",
+        "新しいバージョンでエクスポートしたファイルです。アップデートしてから使ってください");
+    public static string CannotRestart => In("CMP를 다시 시작하지 못했습니다", "CMP couldn't restart", "CMP を再起動できませんでした");
 
     // ------------------------------------------------------------ 색 이름
 

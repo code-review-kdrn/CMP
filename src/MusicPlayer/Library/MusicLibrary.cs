@@ -38,7 +38,7 @@ public sealed class MusicLibrary(Player player, AppSettings settings, Dictionary
             if (tracks.Count > 0) player.Insert(0, tracks, opening ? -1 : Math.Max(0, tracks.FindIndex(t => IsSame(t.FilePath, settings.CurrentFile))));
             _restored = true;
             if (early.Length > 0) PlaceEarly(early);
-            if (!Ready) SongCache.Save(player.Tracks);
+            if (!Ready) SaveSongs();
             Restored?.Invoke();
 
             // 저장된 정보가 없는 곡만 파일에서 읽는다. 읽지 못해도 이름만 넣어 두어 목록에서 말없이 사라지지 않게 한다
@@ -74,7 +74,7 @@ public sealed class MusicLibrary(Player player, AppSettings settings, Dictionary
         foreach (var (track, info) in changed) track.Renew(info!);
         if (changed.Count > 0)
         {
-            SongCache.Save(player.Tracks);
+            SaveSongs();
             if (changed.Any(r => r.Track == player.Current)) player.Refresh();
         }
 
@@ -131,7 +131,7 @@ public sealed class MusicLibrary(Player player, AppSettings settings, Dictionary
                 if (at < 0) at = player.Tracks.Count;
                 player.Insert(at, tracks);
                 Save();
-                if (_restored) SongCache.Save(player.Tracks);
+                if (_restored) SaveSongs();
             }
             if (play && wanted.Count > 0)
             {
@@ -142,6 +142,39 @@ public sealed class MusicLibrary(Player player, AppSettings settings, Dictionary
             return tracks.Count;
         }
         finally { _turn.Release(); }
+    }
+
+    /// <summary>목록을 이 파일들로 통째로 바꾼다. 이미 있던 곡은 그대로 써서, 듣던 곡이 새 목록에도 있으면 끊기지 않는다.</summary>
+    /// <param name="files">파일이 없어도 넣는다. 있는지는 이어서 <see cref="CheckAsync"/>로 확인한다.</param>
+    /// <param name="change">준비가 끝나면 불린다. 받은 것을 실행하면 목록이 바뀐다.</param>
+    public async Task ReplaceAsync(List<string> files, Action<Action> change)
+    {
+        using var work = BackgroundWork.Begin();
+        await _turn.WaitAsync();
+        try
+        {
+            RememberSongs();
+            var here = player.Tracks.ToDictionary(t => t.FilePath, StringComparer.OrdinalIgnoreCase);
+            List<Track> tracks = [.. files.Distinct(StringComparer.OrdinalIgnoreCase)
+                .Select(f => here.GetValueOrDefault(f) ?? new Track(songs.GetValueOrDefault(f) ?? SongInfo.Unread(f)))];
+            var unread = tracks.Where(t => !here.ContainsKey(t.FilePath) && !songs.ContainsKey(t.FilePath)).ToList();
+            await Task.Run(() =>
+            {
+                foreach (var track in unread.Except(MissingFiles.Find(unread)))
+                    if (SongInfo.Read(track.FilePath) is { } info) track.Renew(info);
+            });
+            change(() => player.Replace(tracks));
+            Save();
+            SaveSongs();
+        }
+        finally { _turn.Release(); }
+    }
+
+    /// <summary>최근에 재생한 곡이 있는 폴더. 재생한 적이 없으면 지금 곡의 폴더. 폴더가 없어졌으면 null.</summary>
+    public Task<string?> RecentFolderAsync()
+    {
+        string? file = settings.PlayedFile ?? player.Current?.FilePath;
+        return Task.Run(() => Path.GetDirectoryName(file) is { } folder && Directory.Exists(folder) ? folder : null);
     }
 
     /// <summary>목록에서만 뺀다. 파일은 지우지 않는다.</summary>
@@ -191,6 +224,21 @@ public sealed class MusicLibrary(Player player, AppSettings settings, Dictionary
             .SelectMany(p => Directory.Exists(p) ? Directory.EnumerateFiles(p, "*", WholeFolder).Order(NaturalOrder.Instance) : File.Exists(p) ? new[] { p } : Enumerable.Empty<string>())
             .Where(p => Track.IsMusic(p) && known.Add(p))
             .Select(SongInfo.Read).OfType<SongInfo>().Select(s => new Track(s)).ToList());
+    }
+
+    private void RememberSongs()
+    {
+        foreach (var track in player.Tracks) songs[track.FilePath] = track.Info;
+    }
+
+    // 저장된 재생목록의 곡 정보도 함께 남겨, 불러올 때마다 음악 파일을 다시 읽지 않게 한다
+    private void SaveSongs()
+    {
+        RememberSongs();
+        var wanted = player.Tracks.Select(t => t.FilePath).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        try { wanted.UnionWith(SavedPlaylists.Load().SelectMany(p => p.Files)); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        SongCache.Save([.. songs.Values.Where(s => wanted.Contains(s.Path))]);
     }
 
     /// <summary>지금 재생목록을 순서대로 저장한다.</summary>

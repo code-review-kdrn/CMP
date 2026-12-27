@@ -128,6 +128,23 @@ public sealed class Player
         else Select(at);
     }
 
+    /// <summary>목록을 통째로 바꾼다. 지금 곡이 새 목록에도 있으면 그대로 이어지고, 없으면 새 목록의 첫 곡으로 넘어간다.</summary>
+    public void Replace(IReadOnlyList<Track> tracks)
+    {
+        var staying = tracks.ToHashSet();
+        _shuffled.IntersectWith(staying);
+        _heard.RemoveAll(t => !staying.Contains(t));
+        _ahead.RemoveAll(t => !staying.Contains(t));
+        if (_pick is not null && !staying.Contains(_pick)) _pick = null;
+        if (Reserved is not null && !staying.Contains(Reserved)) Reserved = null;
+        Tracks.Clear();
+        foreach (var track in tracks) Tracks.Add(track);
+
+        if (Current is not null && staying.Contains(Current)) return;
+        if (IsPlaying && tracks.Count > 0) Play(Usable(0, 1));
+        else Select(tracks.Count > 0 ? 0 : -1);
+    }
+
     /// <summary>곡들을 서로의 순서는 그대로 둔 채 한데 모아 옮긴다. 재생에는 영향이 없다.</summary>
     /// <param name="gap">들어갈 자리. 지금 목록에서 이 순서의 곡 바로 앞이며, 목록 길이와 같으면 맨 끝.</param>
     public void Move(IEnumerable<Track> tracks, int gap)

@@ -45,6 +45,11 @@
                         </StackPanel>
                     </DataTemplate>
                 </settings:SettingEditorSelector.Link>
+                <settings:SettingEditorSelector.Backup>
+                    <DataTemplate x:DataType="settings:BackupSetting">
+                        <settings:BackupEditor Item="{x:Bind}" />
+                    </DataTemplate>
+                </settings:SettingEditorSelector.Backup>
                 <settings:SettingEditorSelector.Info>
                     <DataTemplate x:DataType="settings:InfoSetting">
                         <TextBlock Text="{x:Bind Text}" FontSize="13" Foreground="{StaticResource TextSoft}" />

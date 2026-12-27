@@ -83,7 +83,10 @@
             </StackPanel>
 
             <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,-8,0" Spacing="4">
-                <ToggleButton x:Name="LyricsButton" Style="{StaticResource IconToggle}" Content="&#xE8BD;" IsEnabled="False" Click="Lyrics_Click" />
+                <!-- 꺼진 버튼은 눌린 것을 받지 못하므로, 감싼 자리에서 받아 가사가 없다고 알린다 -->
+                <Grid x:Name="LyricsArea" Background="Transparent" Tapped="LyricsArea_Tapped">
+                    <ToggleButton x:Name="LyricsButton" Style="{StaticResource IconToggle}" Content="&#xE8BD;" IsEnabled="False" Click="Lyrics_Click" />
+                </Grid>
                 <ToggleButton x:Name="ShuffleButton" Style="{StaticResource IconToggle}" Content="&#xE8B1;" Click="Shuffle_Click" />
                 <ToggleButton x:Name="RepeatButton" Style="{StaticResource IconToggle}" Content="&#xE8EE;" Click="Repeat_Click" />
             </StackPanel>
