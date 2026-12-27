@@ -21,12 +21,17 @@ public static class SingleInstance
     private static readonly List<string[]> s_waiting = [];      // 창이 준비되기 전에 들어온 요청
     private static Mutex? s_mutex;                              // 끝날 때까지 쥐고 있어야 한다
     private static Action<string[]>? s_opened;
+    private static long s_received;                             // 마지막으로 요청이 들어온 시각
+
+    /// <summary>마지막 파일 열기 요청이 들어온 뒤로 흐른 시간.</summary>
+    public static TimeSpan Quiet => Stopwatch.GetElapsedTime(Volatile.Read(ref s_received));
 
     /// <summary>이 실행이 플레이어가 되어야 하면 true. 이미 켜진 플레이어에 파일을 넘겼으면 false.</summary>
     public static bool Claim(string[] args)
     {
         string[] files = [.. args.Where(a => a.Length > 0).Select(Path.GetFullPath)];    // 받는 쪽은 현재 폴더가 다르다
         var clock = Stopwatch.StartNew();
+        s_received = Stopwatch.GetTimestamp();
         do
         {
             s_mutex = new Mutex(false, Name, out bool first);
@@ -45,15 +50,16 @@ public static class SingleInstance
         return true;
     }
 
-    /// <summary>파일 열기 요청을 받기 시작한다. 그동안 쌓인 것부터 차례로 전달하며, 아무 스레드에서나 불릴 수 있다.</summary>
-    /// <param name="opened">열 파일. 파일 없이 다시 실행한 것이면 비어 있다.</param>
-    public static void Listen(Action<string[]> opened)
+    /// <summary>파일 열기 요청을 받기 시작하고, 그동안 쌓인 파일을 모두 돌려준다.</summary>
+    /// <param name="opened">이제부터 들어오는, 열 파일. 파일 없이 다시 실행한 것이면 비어 있다. 아무 스레드에서나 불릴 수 있다.</param>
+    public static string[] Listen(Action<string[]> opened)
     {
         lock (s_lock)
         {
             s_opened = opened;
-            foreach (var files in s_waiting) opened(files);
+            string[] files = [.. s_waiting.SelectMany(f => f)];
             s_waiting.Clear();
+            return files;
         }
     }
 
@@ -80,6 +86,7 @@ public static class SingleInstance
                     PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
                 await pipe.WaitForConnectionAsync();
                 var files = await JsonSerializer.DeserializeAsync<string[]>(pipe) ?? [];
+                Volatile.Write(ref s_received, Stopwatch.GetTimestamp());
                 lock (s_lock)
                 {
                     if (s_opened is null) s_waiting.Add(files);

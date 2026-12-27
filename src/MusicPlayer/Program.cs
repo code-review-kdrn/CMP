@@ -7,6 +7,9 @@ namespace MusicPlayer;
 
 internal static class Program
 {
+    /// <summary>저장된 설정. 화면을 준비하는 동안 뒤에서 읽어 둔다.</summary>
+    public static Task<AppSettings> Settings { get; private set; } = null!;
+
     [STAThread]
     private static void Main(string[] args)
     {
@@ -17,7 +20,9 @@ internal static class Program
             if (args.Length == 0) return;
         }
         // 이미 켜져 있으면 화면을 준비하기 전에 파일만 넘기고 바로 끝낸다
-        if (SingleInstance.Claim(args)) XamlGeneratedProgram.XamlGeneratedMain();
+        if (!SingleInstance.Claim(args)) return;
+        Settings = Task.Run(AppSettings.Load);
+        XamlGeneratedProgram.XamlGeneratedMain();
     }
 
     // 처음 설치할 때 설치 파일이 부른다 (tools/setup.iss)

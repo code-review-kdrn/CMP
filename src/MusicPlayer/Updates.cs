@@ -38,7 +38,8 @@ public static class Updates
         try
         {
             using var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = GiveUp };
-            using var request = new HttpRequestMessage(HttpMethod.Head, LatestPage);
+            // GitHub은 저장해 둔 옛 답을 먼저 줄 때가 있어, 새 버전이 나온 뒤 첫 실행에서 놓친다. 주소를 매번 다르게 해서 새로 답하게 한다
+            using var request = new HttpRequestMessage(HttpMethod.Head, $"{LatestPage}?t={DateTime.UtcNow.Ticks}");
             using var response = await client.SendAsync(request);
             string tag = response.Headers.Location?.OriginalString.Split('/')[^1] ?? "";
             return Version.TryParse(tag.TrimStart('v'), out var version) ? version : null;

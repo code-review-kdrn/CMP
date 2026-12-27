@@ -35,7 +35,8 @@ public sealed partial class MainWindow : Window
     private readonly Command[] _commands;
     private readonly DispatcherTimer _noticeTimer = new() { Interval = TimeSpan.FromSeconds(2.5) };
     private readonly List<string> _opening = [];        // 탐색기에서 열었고 아직 목록에 넣지 않은 파일
-    private readonly DispatcherTimer _openTimer = new() { Interval = TimeSpan.FromSeconds(0.25) };
+    private static readonly TimeSpan Gather = TimeSpan.FromSeconds(0.25);      // 함께 연 파일이 더 들어오는지 기다리는 시간
+    private readonly DispatcherTimer _openTimer = new() { Interval = Gather };
     private readonly DispatcherTimer _restTimer = new() { Interval = TimeSpan.FromSeconds(0.5) };
     private SettingsWindow? _settingsWindow;
     private bool _compact;
@@ -76,9 +77,7 @@ public sealed partial class MainWindow : Window
         _openTimer.Tick += async (_, _) =>
         {
             _openTimer.Stop();
-            string[] files = [.. _opening];
-            _opening.Clear();
-            await library.AddAsync(files, true);
+            await PlayOpenedAsync();
         };
 
         theme.Changed += ApplyGlass;
@@ -108,10 +107,12 @@ public sealed partial class MainWindow : Window
             player.Close();
         };
 
+        var opened = OpenFirstAsync();
         Root.Loaded += async (_, _) =>
         {
+            GlassWindow.BringToFront(this);
+            await opened;
             await library.RestoreAsync();
-            SingleInstance.Listen(files => DispatcherQueue.TryEnqueue(() => Open(files)));
             await Updates.CheckAsync();
         };
     }
@@ -317,8 +318,25 @@ public sealed partial class MainWindow : Window
         }
         catch (Exception ex)    // 압축 파일 안의 항목처럼 읽을 수 없는 것을 놓은 경우
         {
-            ShowNotice(Strings.CannotAdd(ex.Message));
+            ShowNotice(Strings.CannotAdd(Reasons.Of(ex)));
         }
+    }
+
+    // 파일을 열어 켜진 것이면, 소리가 빨리 나게 지난 목록을 불러오거나 화면이 나오기를 기다리지 않고 먼저 재생한다.
+    // 함께 연 파일을 모으는 시간은 켜질 때부터 세므로 대개 창을 만드는 동안 지나간다
+    private async Task OpenFirstAsync()
+    {
+        _opening.AddRange(SingleInstance.Listen(files => DispatcherQueue.TryEnqueue(() => Open(files))));
+        while (_opening.Count > 0 && Gather - SingleInstance.Quiet is var left && left > TimeSpan.Zero) await Task.Delay(left);
+        await PlayOpenedAsync();
+    }
+
+    private async Task PlayOpenedAsync()
+    {
+        if (_opening.Count == 0) return;
+        string[] files = [.. _opening];
+        _opening.Clear();
+        await _library.AddAsync(files, true);
     }
 
     // 여러 곡을 골라 열면 한 곡씩 따로 들어오므로, 잠깐 모았다가 한꺼번에 넣고 첫 곡부터 재생한다

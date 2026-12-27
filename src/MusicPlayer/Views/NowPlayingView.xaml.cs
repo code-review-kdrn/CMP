@@ -30,7 +30,7 @@ public sealed partial class NowPlayingView : UserControl
     private AppSettings _settings = null!;
     private bool _syncing = true;       // 코드가 슬라이더 값을 바꾸는 중 (이벤트 무시)
     private Track? _artTrack;           // 지금 앨범아트와 이름이 보이는 곡
-    private string? _error;             // 지금 곡을 재생하지 못한 까닭. 가수 자리에 보여준다
+    private Exception? _error;          // 지금 곡을 재생하지 못한 까닭. 가수 자리에 보여준다
     private (Track Track, ImageSource? Art)? _peeked;       // 앨범아트를 끄는 동안 옆에 미리 보인 곡
     private Track? _grabbed;            // 재생 위치 손잡이를 잡고 있는 동안, 잡았을 때의 곡
     private bool _endWanted;            // 손잡이를 곡의 끝에 대고 있음. 놓을 때 옮긴다
@@ -77,9 +77,9 @@ public sealed partial class NowPlayingView : UserControl
         player.StateChanged += ShowState;
         player.PositionChanged += ShowPosition;
         player.ModeChanged += ShowMode;
-        player.Failed += message =>
+        player.Failed += error =>
         {
-            _error = message;
+            _error = error;
             if (_artTrack == player.Current) ShowTitle();       // 아니면 앨범아트가 넘어갈 때 함께 나온다
         };
 
@@ -212,7 +212,7 @@ public sealed partial class NowPlayingView : UserControl
 
     // 곡 이름은 앨범아트가 넘어가는 동안 겹쳐 바뀌므로 같은 때에 바꾼다
     private void ShowTitle() => Titles.Set(Art.Front, _artTrack?.Title ?? Strings.NothingToPlay,
-        _error is not null ? Strings.CannotPlay(_error) : _artTrack?.Artist ?? Strings.DropIntoWindow);
+        _error is not null ? Strings.CannotPlay(Reasons.Of(_error)) : _artTrack?.Artist ?? Strings.DropIntoWindow);
 
     // 앨범아트를 끌기 시작하면 그쪽에서 들어올 곡의 그림과 이름을 준비한다
     private async void PeekArt(bool back)

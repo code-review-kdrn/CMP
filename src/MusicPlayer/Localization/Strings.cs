@@ -29,9 +29,16 @@ public static class Strings
     public static string NothingToPlay => In("재생할 곡이 없습니다", "Nothing to play", "再生する曲がありません");
     public static string DropIntoWindow => In("음악 파일이나 폴더를 창에 끌어다 놓으세요", "Drop music files or folders into the window", "音楽ファイルやフォルダーをウィンドウにドロップしてください");
     public static string CannotPlay(string reason) => In($"재생할 수 없습니다: {reason}", $"Couldn't play: {reason}", $"再生できません: {reason}");
-    public static string BadOgg => In("OGG 파일이 깨졌거나 지원하지 않는 형식입니다.", "The OGG file is damaged or in an unsupported format.", "OGG ファイルが壊れているか、対応していない形式です。");
-    public static string BrokenOgg => In("OGG 파일이 깨졌습니다.", "The OGG file is damaged.", "OGG ファイルが壊れています。");
-    public static string UnknownOgg => In("Vorbis나 Opus로 된 OGG 파일이 아닙니다.", "The OGG file isn't Vorbis or Opus.", "Vorbis または Opus の OGG ファイルではありません。");
+    public static string BrokenOgg => In("OGG 파일이 깨졌습니다", "The OGG file is damaged", "OGG ファイルが壊れています");
+    public static string UnknownOgg => In("Vorbis나 Opus로 된 OGG 파일이 아닙니다", "The OGG file isn't Vorbis or Opus", "Vorbis または Opus の OGG ファイルではありません");
+    // 재생하거나 추가하지 못한 까닭 (Reasons.cs)
+    public static string FileMissing => In("파일을 찾을 수 없습니다", "The file can't be found", "ファイルが見つかりません");
+    public static string FileInUse => In("다른 프로그램이 파일을 쓰고 있습니다", "Another program is using the file", "ほかのプログラムがファイルを使用しています");
+    public static string AccessDenied => In("파일을 열 권한이 없습니다", "You don't have permission to open the file", "ファイルを開く権限がありません");
+    public static string UnsupportedFile => In("파일이 깨졌거나 지원하지 않는 형식입니다", "The file is damaged or in an unsupported format", "ファイルが壊れているか、対応していない形式です");
+    public static string NoOutputDevice => In("소리를 낼 장치가 없습니다", "No audio output device was found", "音声の出力デバイスがありません");
+    public static string OutputDeviceFailed => In("출력 장치를 쓸 수 없습니다", "The audio output device can't be used", "音声の出力デバイスを使用できません");
+    public static string UnknownError(string code) => In($"알 수 없는 오류 ({code})", $"Unknown error ({code})", $"不明なエラー ({code})");
     public static string SeekPosition => In("재생 위치", "Playback position", "再生位置");
     public static string ShowElapsed => In("지난 시간 보기", "Show elapsed time", "経過時間を表示");
     public static string ShowRemaining => In("남은 시간 보기", "Show remaining time", "残り時間を表示");

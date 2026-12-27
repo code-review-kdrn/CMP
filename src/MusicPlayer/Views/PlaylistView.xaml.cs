@@ -85,6 +85,7 @@ public sealed partial class PlaylistView : UserControl
             if (player.Current is { } track) BringToCenter(track);
         };
         player.TracksAdded += at => BringToCenter(player.Tracks[at], false);     // 보고 있는 자리에 넣었으면 목록이 움직이지 않게
+        library.Restored += () => { if (player.Current is { } track) { _jump = true; BringToCenter(track); } };     // 먼저 연 곡의 앞뒤로 지난 목록이 채워졌다
         RegisterPropertyChangedCallback(VisibilityProperty, (_, _) => DispatcherQueue.TryEnqueue(ScrollToWanted));
         player.Tracks.CollectionChanged += (_, _) => { ShowHints(); ShowCount(); RefreshFoundSoon(); };
         ShowHints();

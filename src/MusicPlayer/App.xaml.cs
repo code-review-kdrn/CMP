@@ -16,7 +16,7 @@ public partial class App : Application
     // 앱 전체가 함께 쓰는 것들을 여기서 만들어 창에 넘긴다
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
-        var settings = AppSettings.Load();
+        var settings = Program.Settings.GetAwaiter().GetResult();
         Languages.Use(settings.Language);
         settings.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(AppSettings.Language)) Languages.Use(settings.Language); };
         ExplorerMenu.ShowLanguage();       // 다시 설치했거나 윈도우 언어가 바뀌었을 수 있다

@@ -10,25 +10,41 @@ public sealed class MusicLibrary(Player player, AppSettings settings)
     private readonly SemaphoreSlim _turn = new(1, 1);       // 지난 목록을 불러오는 중에 끌어다 놓아도 차례대로 처리한다
     private bool _restored;
 
-    /// <summary>지난번 재생목록과 듣던 곡을 불러온다. 재생을 시작하지는 않는다. 지금 없는 파일(빠진 외장 디스크 등)이 있어도 저장된 목록은 건드리지 않는다.</summary>
+    /// <summary>지난번 재생목록을 다 불러왔다.</summary>
+    public event Action? Restored;
+
+    /// <summary>지난번 재생목록과 듣던 곡을 불러온다. 재생을 시작하지는 않는다. 먼저 연 곡이 있으면 그 곡을 그대로 두고 목록만 채운다. 지금 없는 파일(빠진 외장 디스크 등)이 있어도 저장된 목록은 건드리지 않는다.</summary>
     public async Task RestoreAsync()
     {
         using var work = BackgroundWork.Begin();
         await _turn.WaitAsync();
         try
         {
+            Track[] early = [.. player.Tracks];
             var tracks = await ReadAsync(settings.Files);
-            if (tracks.Count == 0) return;
-            player.Insert(player.Tracks.Count, tracks);
-            int at = IndexOf(settings.CurrentFile);
-            if (at < 0) return;
-            player.Select(at);
+            bool chosen = player.Current is not null;
+            if (tracks.Count > 0) player.Insert(0, tracks);
+            _restored = true;
+            if (early.Length > 0) PlaceEarly(early);
+            if (!chosen && IndexOf(settings.CurrentFile) is >= 0 and var at) player.Select(at);
+            Restored?.Invoke();
         }
         finally
         {
             _restored = true;
             _turn.Release();
         }
+    }
+
+    // 먼저 연 곡이 지난 목록에도 있으면 제자리로 옮긴다. 없던 곡은 맨 끝에 남는다
+    private void PlaceEarly(Track[] early)
+    {
+        var place = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        foreach (string file in settings.Files) place.TryAdd(file, place.Count);
+        player.Reorder([.. player.Tracks.OrderBy(t => place.GetValueOrDefault(t.FilePath, int.MaxValue))]);
+        RememberCurrent();
+        // 불러오는 동안 미뤄 둔 저장. 지난 목록에 있던 곡을 연 것뿐이면 저장할 것이 없다
+        if (early.Any(t => !place.ContainsKey(t.FilePath) || !player.Tracks.Contains(t))) Save();
     }
 
     /// <summary>목록에 넣고, 새로 들어간 곡 수를 돌려준다.</summary>
@@ -112,6 +128,7 @@ public sealed class MusicLibrary(Player player, AppSettings settings)
     /// <summary>지금 재생목록을 순서대로 저장한다.</summary>
     public void Save()
     {
+        if (!_restored) return;     // 아직 불러오는 중이면 지난 목록을 지우지 않는다. 다 불러온 다음 저장한다
         settings.Files = player.Tracks.Select(t => t.FilePath).ToList();
         settings.Save();
     }

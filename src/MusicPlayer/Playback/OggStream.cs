@@ -29,17 +29,17 @@ public abstract class OggStream : WaveStream
                 if (head[28..].SequenceEqual("OpusHead"u8)) return new OpusStream(new OggFile(file));
                 if (head[28..].StartsWith("\u0001vorbis"u8)) return new VorbisStream(new OggFile(file));
             }
-            throw new NotSupportedException(Strings.UnknownOgg);
+            throw new ReasonException(() => Strings.UnknownOgg);
         }
         catch (Exception e)
         {
             file.Dispose();
-            if (e is IOException or NotSupportedException) throw;
-            throw new NotSupportedException(Strings.BrokenOgg, e);     // 디코더마다 오류의 종류가 제각각이다
+            if (e is IOException or ReasonException) throw;
+            throw new ReasonException(() => Strings.BrokenOgg, e);     // 디코더마다 오류의 종류가 제각각이다
         }
     }
 
-    protected static NotSupportedException Broken() => new(Strings.BadOgg);
+    protected static ReasonException Broken() => new(() => Strings.UnsupportedFile);
 
     protected void SetFormat(int sampleRate, int channels, long frames)
     {
@@ -66,12 +66,16 @@ public abstract class OggStream : WaveStream
     public override int Read(byte[] buffer, int offset, int count)
     {
         if (_frame >= _frames) return 0;
-        if (_moved) { SeekTo(_frame); _moved = false; }
-
         int channels = _format.Channels;
         int wanted = (int)Math.Min(count / _format.BlockAlign, _frames - _frame) * channels;
         var samples = MemoryMarshal.Cast<byte, float>(buffer.AsSpan(offset, wanted * sizeof(float)));
-        int read = ReadSamples(samples);
+        int read;
+        try
+        {
+            if (_moved) { SeekTo(_frame); _moved = false; }
+            read = ReadSamples(samples);
+        }
+        catch (Exception e) when (e is not (IOException or ReasonException)) { throw new ReasonException(() => Strings.BrokenOgg, e); }
         _frame += read / channels;
         return read * sizeof(float);
     }

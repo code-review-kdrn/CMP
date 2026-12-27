@@ -90,7 +90,7 @@ public sealed class Player
     public event Action? ModeChanged;
     /// <summary>예약한 곡이 바뀌거나 비워짐.</summary>
     public event Action? ReservedChanged;
-    public event Action<string>? Failed;
+    public event Action<Exception>? Failed;
     /// <summary>곡이 목록에 들어옴 (처음 들어온 곡의 순서).</summary>
     public event Action<int>? TracksAdded;
 
@@ -320,14 +320,14 @@ public sealed class Player
         {
             var engine = new AudioEngine(Current!.FilePath, _devices) { Volume = _volume };
             engine.Ended += OnEnded;
-            engine.Failed += e => { Select(Index); Failed?.Invoke(e.Message); };
+            engine.Failed += e => { Select(Index); Failed?.Invoke(e); };
             _engine = engine;
             return true;
         }
         catch (Exception e) when (e is System.Runtime.InteropServices.COMException or IOException or UnauthorizedAccessException
                                     or InvalidOperationException or ArgumentException or NotSupportedException)
         {
-            Failed?.Invoke(e.Message);
+            Failed?.Invoke(e);
             return false;
         }
     }
