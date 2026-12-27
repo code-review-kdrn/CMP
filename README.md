@@ -6,7 +6,7 @@
 
 A Windows music player that looks like a pane of glass tinted by your album art. It plays the music files on your computer.
 
-![The window and spectrum change color to match the album art with each song](docs/showcase/media/demo.gif)
+![The window and spectrum change color to match the album art with each song](docs/showcase/media/readme/demo.webp)
 
 **[Download](../../releases/latest)** · [Features](#features) · [Shortcuts](#shortcuts) · [Build from source](#build-from-source)
 
