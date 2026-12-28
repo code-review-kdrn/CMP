@@ -19,6 +19,7 @@ namespace MusicPlayer.Views;
 public sealed partial class NowPlayingView : UserControl
 {
     private const double VolumeStep = 5;
+    private const double ControlsWidth = 392;       // 납작한 창에서 앨범아트에 내주지 않는 폭
     private const double LyricsGap = 28;            // 앨범아트와 가사 사이
     private const double MaxLyricsWidth = 560;      // 넓은 창에서는 앨범아트와 가사를 함께 가운데로 모은다
     private const double SmallTitle = 0.85;         // 가사를 열었을 때 앨범아트 밑으로 간 곡 이름의 크기
@@ -79,6 +80,7 @@ public sealed partial class NowPlayingView : UserControl
         settings.PropertyChanged += OnSettingChanged;
         player.TrackChanged += ShowTrack;
         player.StateChanged += ShowState;
+        player.ExclusiveChanged += () => ExclusiveBadge.Visibility = player.IsExclusive ? Visibility.Visible : Visibility.Collapsed;
         player.PositionChanged += ShowPosition;
         player.ModeChanged += ShowMode;
         player.Failed += error =>
@@ -120,10 +122,10 @@ public sealed partial class NowPlayingView : UserControl
     /// <param name="width">쓸 수 있는 폭 (compact일 때만 사용)</param>
     /// <param name="height">창 높이</param>
     /// <param name="artSize">compact일 때 앨범아트가 차지할 수 있는 높이</param>
-    /// <param name="titleInset">compact일 때 곡 이름 오른쪽에 비워 둘 창 버튼 자리</param>
+    /// <param name="titleTop">compact일 때 곡 이름이 창 버튼과 겹치지 않게 위에 비워 둘 높이</param>
     /// <param name="left">이 화면의 왼쪽 끝에서 창 끝까지</param>
     /// <param name="right">이 화면의 오른쪽 끝에서 재생목록의 경계선이나 창 끝까지</param>
-    public void SetLayout(bool compact, double width, double height, double artSize, double titleInset, double left, double right)
+    public void SetLayout(bool compact, double width, double height, double artSize, double titleTop, double left, double right)
     {
         bool c = _compact = compact;
         PlayArea.Padding = c ? new Thickness(0, 0, 6, 0) : new Thickness(28, 0, 28, 0);
@@ -131,12 +133,14 @@ public sealed partial class NowPlayingView : UserControl
         // 넘어가는 앨범아트는 창 끝과 경계선까지 가서 사라진다. 납작한 창에서는 곡 이름을 덮지 않게 한다
         (_roomLeft, _roomRight) = (left + PlayArea.Padding.Left, c ? 12 : right + PlayArea.Padding.Right);
 
-        ArtColumn.Width = new GridLength(c ? Math.Max(0, Math.Min(artSize, width * 0.35)) : 0);
+        // 좁은 창에서는 버튼과 음량 막대가 들어갈 폭을 먼저 남긴다
+        ArtColumn.Width = new GridLength(c ? Math.Max(0, Math.Min(artSize, Math.Min(width * 0.35, width - ControlsWidth))) : 0);
         Grid.SetColumnSpan(Stage, c ? 1 : 2);
         Grid.SetRowSpan(Stage, c ? 6 : 2);
+        TopRow.MinHeight = c ? titleTop : 0;
         BottomRow.Height = c ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
 
-        Titles.Align(c ? HorizontalAlignment.Left : HorizontalAlignment.Center, c ? titleInset : 0);
+        Titles.Align(c ? HorizontalAlignment.Left : HorizontalAlignment.Center);
         Titles.Margin = c ? new Thickness(0) : new Thickness(0, 17, 0, -1);
         // 아래로 내려 진행 막대에 가깝게 둔다. 반사의 흐린 끝만 막대 자리에 걸친다
         Wave.Margin = c ? new Thickness(0, 16, 0, -12) : new Thickness(36, 16, 36, -12);
@@ -145,7 +149,21 @@ public sealed partial class NowPlayingView : UserControl
         PlayButton.Width = PlayButton.Height = c ? 52 : 68;
         PlayButton.FontSize = c ? 28 : 36;
         LyricsArea.Visibility = c ? Visibility.Collapsed : Visibility.Visible;
+        VolumeColumn.MaxWidth = c ? 150 : 120;
+        PlaceControls();
         PlaceArt();
+    }
+
+    private void Controls_SizeChanged(object sender, SizeChangedEventArgs e) => PlaceControls();
+
+    // 재생 버튼은 가운데에 두지만, 납작한 창에서 음량 막대가 비좁으면 막대가 다 펴질 만큼만 오른쪽으로 민다. 그래도 비좁으면 등을 감춘다
+    private void PlaceControls()
+    {
+        const double besideVolume = 76, gap = 4, cramped = 60;      // 음량 막대 옆의 음소거 버튼·등·여백, 재생 버튼과 오른쪽 버튼 사이에 남길 자리, 막대가 이보다 짧으면 비좁다
+        double right = ModeButtons.ActualWidth + ModeButtons.Margin.Right + gap;
+        double room = Math.Max(0, Controls.ActualWidth - PlayButtons.ActualWidth - right);
+        VolumeSide.MinWidth = _compact ? Math.Min(room, besideVolume + VolumeColumn.MaxWidth) : 0;
+        Lamps.Visibility = _compact && room < besideVolume + cramped ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void Part_SizeChanged(object sender, SizeChangedEventArgs e) => PlaceArt();
@@ -205,7 +223,17 @@ public sealed partial class NowPlayingView : UserControl
         SeekSlider.IsEnabled = Art.IsHitTestVisible = t is not null;
         ShowPosition();
         ShowArt(t);
+        ShowInfo(t);
         ShowLyrics(t);
+    }
+
+    // 다 읽을 때까지 앞 곡의 정보를 두어, 같은 형식이 이어지면 깜빡이지 않는다
+    private async void ShowInfo(Track? track)
+    {
+        int? version = track?.Version;
+        var info = track is null ? null : await Task.Run(() => TrackInfo.Read(track.FilePath));
+        if (track != _player.Current || track?.Version != version) return;       // 기다리는 사이 곡이 바뀌었거나 파일을 다시 읽었으면 버린다
+        InfoText.Text = info?.Summary ?? "";
     }
 
     private async void ShowArt(Track? track)

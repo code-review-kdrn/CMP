@@ -21,15 +21,12 @@ internal sealed class PlaylistScroll(ListView list, ScrollViewer scroller)
     private Track? _track;
     private double _done;                       // 지금까지 간 비율
 
+    // 목록을 다른 자리로 옮기는 동안에는 잠깐 없다
+    private ItemsStackPanel? Rows => list.ItemsPanelRoot as ItemsStackPanel;
+
     /// <summary>지금 화면 가운데쯤에 있는 곡.</summary>
-    public Track? Middle
-    {
-        get
-        {
-            var rows = (ItemsStackPanel)list.ItemsPanelRoot;
-            return rows.FirstVisibleIndex < 0 ? null : (Track)list.Items[(rows.FirstVisibleIndex + rows.LastVisibleIndex) / 2];
-        }
-    }
+    public Track? Middle =>
+        Rows is not { FirstVisibleIndex: >= 0 } rows ? null : (Track)list.Items[(rows.FirstVisibleIndex + rows.LastVisibleIndex) / 2];
 
     /// <summary>곡이 잘리지 않고 다 보이는지.</summary>
     public bool Shows(Track track)
@@ -83,7 +80,7 @@ internal sealed class PlaylistScroll(ListView list, ScrollViewer scroller)
     // 줄 높이는 모두 같으므로 화면에 있는 첫 줄을 기준으로 셈한다
     private double? Target(Track track)
     {
-        int index = list.Items.IndexOf(track), first = ((ItemsStackPanel)list.ItemsPanelRoot).FirstVisibleIndex;
+        int index = list.Items.IndexOf(track), first = Rows?.FirstVisibleIndex ?? -1;
         if (index < 0 || first < 0 || list.ContainerFromIndex(first) is not FrameworkElement row) return null;
         double top = row.ActualOffset.Y + (index - first) * row.ActualHeight;
         return Math.Clamp(top - (scroller.ViewportHeight - row.ActualHeight) / 2, 0, scroller.ScrollableHeight);

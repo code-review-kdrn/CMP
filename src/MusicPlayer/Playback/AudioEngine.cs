@@ -5,22 +5,30 @@ using NAudio.Wave;
 
 namespace MusicPlayer.Playback;
 
-/// <summary>파일 하나를 Windows의 기본 출력 장치로 재생한다. 지금 스피커에서 나는 위치의 소리를 스펙트럼과 채널별 크기로도 돌려준다.</summary>
+/// <summary>소리를 낼 곳.</summary>
+/// <param name="Device">출력 장치의 Id. null이면 Windows의 기본 장치. 연결되어 있지 않은 동안에도 기본 장치를 쓴다.</param>
+/// <param name="Exclusive">독점 모드로 낸다. 열 수 없는 곡은 공유 모드로 낸다.</param>
+public readonly record struct OutputChoice(string? Device, bool Exclusive);
+
+/// <summary>파일 하나를 고른 출력 장치로 재생한다. 지금 스피커에서 나는 위치의 소리를 스펙트럼과 채널별 크기로도 돌려준다.</summary>
 public sealed class AudioEngine : ISampleProvider, IDisposable
 {
-    private const int LatencyMs = 150;
     private const int DeviceLost = unchecked((int)0x88890004);      // AUDCLNT_E_DEVICE_INVALIDATED
+    private const int DeviceInUse = unchecked((int)0x8889000A);     // AUDCLNT_E_DEVICE_IN_USE
     private const double LevelSeconds = 0.03;       // 채널별 크기를 재는 구간
 
-    private const double FadeSeconds = 0.5;
-    private const double DrainSeconds = 0.12;       // 멈춘 뒤에도 이미 넘긴 소리(LatencyMs)는 마저 나므로, 페이드가 이만큼 남았을 때 먼저 멈춘다
+    private const double FadeSeconds = 0.5, QuickFadeSeconds = 0.25;
 
     private readonly object _lock = new();
     private readonly WaveStream _reader;
     private readonly ISampleProvider _source;
     private readonly OutputDevices _devices;
+    private readonly Task _after;
+    private readonly TaskCompletionSource _gone = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private OutputChoice _choice;
+    private bool _refused;          // 이 곡은 독점 모드로 열 수 없어 공유 모드로 낸다
     private string _deviceId = "";
-    private WasapiOut _output;
+    private IOutput _output;
     private bool _playing;          // 멈추라고 하기 전까지 true. 장치를 옮긴 뒤 이어서 재생할지 정한다
     private readonly SpectrumAnalyzer _analyzer;
     private readonly ChannelMeter _meter = new();
@@ -35,11 +43,10 @@ public sealed class AudioEngine : ISampleProvider, IDisposable
     private bool _finished;
     private volatile float _volume = 1;
 
-    // 페이드. 이미 출력 장치에 넘긴 소리까지 바로 작아지게, 넘기기 전이 아니라 Windows의 출력 음량을 움직인다
+    // 페이드
     private readonly object _fadeLock = new();      // _output을 멈추고 트는 것과 없애는 것도 이 잠금 안에서 한다
-    private AudioStreamVolume _stream;
     private double _level = 1, _levelWanted = 1;
-    private bool _fading, _leaving, _disposed;
+    private bool _fading, _leaving, _quick, _disposed;
 
     /// <summary>곡이 끝까지 재생됨 (만든 스레드에서 발생).</summary>
     public event Action? Ended;
@@ -47,15 +54,27 @@ public sealed class AudioEngine : ISampleProvider, IDisposable
     /// <summary>재생이 끊기고 이어 갈 출력 장치도 없음 (만든 스레드에서 발생).</summary>
     public event Action<Exception>? Failed;
 
-    public AudioEngine(string path, OutputDevices devices)
+    /// <summary>독점 모드로 열 수 없어 공유 모드로 재생함. 오류는 그 이유 (만든 스레드에서 발생).</summary>
+    public event Action<Exception>? Shared;
+
+    /// <summary>독점 모드로 소리를 내기 시작했거나(true), 공유 모드로 바뀜(false) (만든 스레드에서 발생).</summary>
+    public event Action<bool>? ExclusiveChanged;
+
+    /// <summary>독점 모드로 낼 것인지. 아직 열지 않았으면 열 수 있을지는 모른다.</summary>
+    public bool WantsExclusive => _output is ExclusiveOutput;
+    /// <summary>지금 독점 모드로 장치를 쥐고 있는지.</summary>
+    public bool IsExclusive => _output is ExclusiveOutput { Sounding: true };
+
+    /// <param name="after">앞서 재생하던 곡이 소리를 다 줄이고 사라지는 때. 독점 모드에서는 그 뒤에 소리를 낸다.</param>
+    public AudioEngine(string path, OutputDevices devices, OutputChoice choice, Task after)
     {
-        _devices = devices;
+        (_devices, _choice, _after) = (devices, choice, after);
         _reader = OggStream.IsOgg(path) ? OggStream.Open(path) : new MediaFoundationReader(path, new() { RequestFloatOutput = true });
         try
         {
             _source = _reader.ToSampleProvider();
             _analyzer = new SpectrumAnalyzer(WaveFormat.SampleRate);
-            (_output, _stream) = Open(devices.Default);
+            _output = Open(devices.Find(choice.Device));
         }
         catch
         {
@@ -64,57 +83,78 @@ public sealed class AudioEngine : ISampleProvider, IDisposable
         }
     }
 
-    private (WasapiOut, AudioStreamVolume) Open(MMDevice device)
+    private IOutput Open(MMDevice device)
     {
-        var output = new WasapiOut(device, AudioClientShareMode.Shared, true, LatencyMs);
-        try
+        IOutput output;
+        if (_choice.Exclusive && !_refused)
         {
-            output.Init(this);
-            var stream = output.AudioStreamVolume;
-            output.PlaybackStopped += OnStopped;
-            _deviceId = device.ID;
-            return (output, stream);
+            var exclusive = new ExclusiveOutput(this, device.ID, _after);
+            exclusive.Refused += OnRefused;
+            exclusive.Opened += sender => { if (sender == _output) ExclusiveChanged?.Invoke(true); };
+            output = exclusive;
         }
-        catch
+        else
         {
-            output.Dispose();
-            throw;
+            try { output = new SharedOutput(this, device); }
+            catch (COMException e) when (e.HResult == DeviceInUse && !_after.IsCompleted)
+            {
+                // 독점 모드를 막 껐다. 작아지고 있는 앞 곡이 장치를 놓을 때까지 잠깐 기다린다
+                _after.Wait(1000);
+                output = new SharedOutput(this, device);
+            }
         }
+        output.Stopped += OnStopped;
+        _deviceId = device.ID;
+        return output;
     }
 
-    /// <summary>기본 출력 장치가 바뀌었으면 듣던 곳부터 그 장치로 이어 간다. 옮기지 못하면 쓰던 장치에 그대로 둔다.</summary>
-    public void FollowDevice() => MoveToDefault(false);
+    /// <summary>쓸 출력 장치가 바뀌었으면 듣던 곳부터 그 장치로 이어 간다. 옮기지 못하면 쓰던 장치에 그대로 둔다.</summary>
+    public void FollowDevice()
+    {
+        bool exclusive = _output is ExclusiveOutput;
+        if (Move(false) is { } error && exclusive) Failed?.Invoke(error);      // 독점 모드는 먼저 놓고 옮기므로 돌아갈 곳이 없다
+    }
+
+    /// <summary>출력 장치나 독점 모드를 바꾸고, 듣던 곳부터 이어 간다.</summary>
+    public void Use(OutputChoice choice)
+    {
+        (_choice, _refused) = (choice, false);
+        if (Move(true) is { } error) Failed?.Invoke(error);
+    }
 
     /// <param name="reopen">true면 같은 장치라도 새로 연다.</param>
-    /// <returns>남은 장치가 없거나 열 수 없으면 false.</returns>
-    private bool MoveToDefault(bool reopen)
+    /// <returns>남은 장치가 없거나 열 수 없으면 그 오류. 옮겼으면 null.</returns>
+    private Exception? Move(bool reopen)
     {
-        WasapiOut output;
-        AudioStreamVolume stream;
+        IOutput output;
         try
         {
-            var device = _devices.Default;
-            if (!reopen && device.ID == _deviceId) return true;
-            (output, stream) = Open(device);
+            var device = _devices.Find(_choice.Device);
+            if (!reopen && device.ID == _deviceId) return null;
+            if (device.ID != _deviceId) _refused = false;
+            // 독점 모드로 쥐고 있으면 같은 장치를 다시 열 수 없다. 놓은 뒤에도 들려준 위치는 남아 있다
+            if (_output is ExclusiveOutput) lock (_fadeLock) _output.Dispose();
+            output = Open(device);
         }
         catch (Exception e) when (e is COMException or UnauthorizedAccessException or InvalidOperationException
                                     or ArgumentException or NotSupportedException)
         {
-            return false;
+            return e;
         }
         lock (_fadeLock)
         {
             var at = Position;
-            _output.PlaybackStopped -= OnStopped;
+            _output.Stopped -= OnStopped;
             _output.Dispose();
-            (_output, _stream) = (output, stream);
+            _output = output;
             // 전 장치에 넘겼지만 아직 들리지 않은 소리는 버려졌으므로, 들리던 위치로 되돌려 다시 넘긴다
             Seek(at);
             _outputStart = _played = _written;
             SetLevel(_level);
             if (_playing) _output.Play();
         }
-        return true;
+        if (!WantsExclusive) ExclusiveChanged?.Invoke(false);
+        return null;
     }
 
     public WaveFormat WaveFormat => _source.WaveFormat;
@@ -128,7 +168,7 @@ public sealed class AudioEngine : ISampleProvider, IDisposable
     {
         lock (_fadeLock)
         {
-            if (fade && _output.PlaybackState != PlaybackState.Playing && !_fading) SetLevel(0);
+            if (fade && !_output.Playing && !_fading) SetLevel(0);
             FadeTo(1, fade);
             _playing = true;
             _output.Play();
@@ -141,21 +181,24 @@ public sealed class AudioEngine : ISampleProvider, IDisposable
         lock (_fadeLock)
         {
             _playing = false;
-            if (_output.PlaybackState != PlaybackState.Playing) return;
+            if (!_output.Playing) return;
             if (fade) FadeTo(0, true);
             else _output.Pause();
         }
     }
 
     /// <summary>소리가 서서히 작아진 다음 스스로 정리한다. 부른 뒤에는 쓰지 않는다.</summary>
-    public void FadeAway()
+    /// <param name="quick">다음 곡이 기다리고 있으니 빨리 줄인다.</param>
+    /// <returns>다 정리하고 장치를 놓는 때</returns>
+    public Task FadeAway(bool quick)
     {
-        _output.PlaybackStopped -= OnStopped;
+        _output.Stopped -= OnStopped;
         lock (_fadeLock)
         {
-            _leaving = true;
+            (_leaving, _quick) = (true, quick);
             FadeTo(0, true);
         }
+        return _gone.Task;
     }
 
     private void FadeTo(double level, bool smooth)
@@ -179,13 +222,18 @@ public sealed class AudioEngine : ISampleProvider, IDisposable
             lock (_fadeLock)
             {
                 if (_disposed) return;
-                double now = clock.Elapsed.TotalSeconds, step = (now - last) / FadeSeconds;
+                double now = clock.Elapsed.TotalSeconds, length = _quick ? QuickFadeSeconds : FadeSeconds, step = (now - last) / length;
                 last = now;
+                if (!_output.Sounding)
+                {
+                    if (_levelWanted > 0) continue;     // 장치가 열린 다음부터 키운다
+                    step = 1;                           // 들리는 것이 없으니 줄일 것도 없다
+                }
                 SetLevel(_level + Math.Clamp(_levelWanted - _level, -step, step));
-                if (_levelWanted == 0 && _level * FadeSeconds <= DrainSeconds) _output.Pause();
+                if (_levelWanted == 0 && _level * length <= _output.Drain) _output.Pause();       // 이미 넘긴 소리가 나는 동안 마저 작아진다
                 if (_level != _levelWanted) continue;
                 _fading = false;
-                if (_leaving) Dispose();
+                if (_leaving) { _output.WaitQuiet(); Dispose(); }
                 return;
             }
         }
@@ -195,8 +243,7 @@ public sealed class AudioEngine : ISampleProvider, IDisposable
     private void SetLevel(double level)
     {
         _level = level;
-        try { _stream.SetAllVolumes([.. Enumerable.Repeat((float)(level * level), _stream.ChannelCount)]); }
-        catch (COMException) { }        // 장치가 빠졌다. 재생이 끊긴 것은 Failed로 알린다
+        _output.SetLevel((float)(level * level));
     }
 
     public TimeSpan Position
@@ -271,20 +318,8 @@ public sealed class AudioEngine : ISampleProvider, IDisposable
     // 그 프레임의 소리가 아직 남아 있는지
     private bool Kept(long frame) => frame >= 0 && frame < _written && frame >= _written - _ring.Length;
 
-    private long Played
-    {
-        get
-        {
-            try
-            {
-                // 스스로 멈춘 장치는 0을 돌려주므로 마지막 값을 쓴다
-                if (_output.PlaybackState != PlaybackState.Stopped)
-                    _played = _outputStart + _output.GetPosition() / _output.OutputWaveFormat.BlockAlign;
-            }
-            catch (COMException) { }        // 장치가 빠졌다. 곧 OnStopped로 온다
-            return _played;
-        }
-    }
+    // 장치가 스스로 멈췄거나 빠져서 알 수 없으면 마지막 값을 쓴다
+    private long Played => _output.Played is { } played ? _played = _outputStart + played : _played;
 
     // 재생 스레드가 소리를 가져가는 곳
     int ISampleProvider.Read(float[] buffer, int offset, int count)
@@ -311,20 +346,30 @@ public sealed class AudioEngine : ISampleProvider, IDisposable
         }
     }
 
-    private void OnStopped(object? sender, StoppedEventArgs e)
+    private void OnStopped(IOutput sender, Exception? error)
     {
         if (sender != _output) return;      // 장치를 옮기기 직전에 전 장치가 보낸 것
-        if (e.Exception is null)
+        if (error is null)
         {
             if (_finished) Ended?.Invoke();
+            else if (_playing && sender is ExclusiveOutput) sender.Play();      // 끝나는 순간에 앞으로 되돌렸다
         }
-        // 쓰던 장치가 빠졌거나 설정이 바뀌었으면, 지금의 기본 장치를 새로 열어 이어 간다
-        else if (e.Exception.HResult != DeviceLost || !MoveToDefault(true)) Failed?.Invoke(e.Exception);
+        // 쓰던 장치가 빠졌거나 설정이 바뀌었으면, 지금 쓸 수 있는 장치를 새로 열어 이어 간다
+        else if (error.HResult != DeviceLost) Failed?.Invoke(error);
+        else if (Move(true) is { } moving) Failed?.Invoke(moving);
+    }
+
+    private void OnRefused(ExclusiveOutput sender, Exception error)
+    {
+        if (sender != _output || _disposed || _leaving) return;
+        _refused = true;
+        if (Move(true) is { } moving) Failed?.Invoke(moving);
+        else Shared?.Invoke(error);
     }
 
     public void Dispose()
     {
-        _output.PlaybackStopped -= OnStopped;
+        _output.Stopped -= OnStopped;
         lock (_fadeLock)
         {
             if (_disposed) return;
@@ -332,5 +377,6 @@ public sealed class AudioEngine : ISampleProvider, IDisposable
             _output.Dispose();
             _reader.Dispose();
         }
+        _gone.SetResult();
     }
 }

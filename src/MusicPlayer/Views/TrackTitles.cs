@@ -36,10 +36,9 @@ public sealed partial class TrackTitles : UserControl
     /// <param name="card">짝을 이룬 그림의 번호. <see cref="ArtView.Front"/>이면 지금 곡의 자리.</param>
     public void Set(int card, string title, string artist) => (_names[card][0].Text, _names[card][1].Text) = (title, artist);
 
-    public void Align(HorizontalAlignment side, double titleInset)
+    public void Align(HorizontalAlignment side)
     {
         foreach (var line in Lines) line.HorizontalAlignment = side;
-        foreach (var lines in _names) lines[0].Margin = new Thickness(0, 0, titleInset, 0);
     }
 
     /// <param name="width">글자가 이보다 길면 줄인다</param>

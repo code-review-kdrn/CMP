@@ -49,7 +49,12 @@ public sealed partial class SettingsWindow : Window
         ApplyAlwaysOnTop();
         theme.Changed += ApplyGlass;
         ApplyGlass();
-        Activated += (_, e) => { if (e.WindowActivationState != WindowActivationState.Deactivated) LinkSetting.Refresh(); };
+        Activated += (_, e) =>
+        {
+            if (e.WindowActivationState == WindowActivationState.Deactivated) return;
+            LinkSetting.Refresh();
+            StartupSetting.Refresh();
+        };
         LinkSetting.Finished += Open;
         Updates.Found += ShowUpdate;
         Languages.Changed += () => DispatcherQueue.TryEnqueue(ShowLanguage);       // 고르고 있던 언어 목록이 닫힌 다음에 바꾼다

@@ -49,6 +49,11 @@ public static class SettingsCatalog
             [
                 new ToggleSetting(s, x => x.Fade) { Label = Strings.Fade, Description = Strings.FadeHint },
             ]),
+            new(Strings.Output,
+            [
+                new DeviceSetting(s) { Label = Strings.OutputDevice },
+                new ToggleSetting(s, x => x.ExclusiveMode) { Label = Strings.ExclusiveMode, Description = Strings.ExclusiveModeHint },
+            ]),
         ]),
         new(Strings.Shortcuts, "\uE765",
         [
@@ -92,6 +97,12 @@ public static class SettingsCatalog
             [
                 new ChoiceSetting(s, x => x.Language, [new(Languages.System, Strings.SystemLanguage), .. Languages.All.Select(l => new Choice(l.Id, l.Name))])
                     { Label = Strings.DisplayLanguage },
+            ]),
+            new(Strings.Startup,
+            [
+                ExplorerMenu.IsInstalled
+                    ? new StartupSetting { Label = Strings.RunAtLogin }
+                    : new InfoSetting(Strings.AfterInstall) { Label = Strings.RunAtLogin },
             ]),
             new(Strings.BackupSection,
             [

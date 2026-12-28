@@ -8,7 +8,9 @@ public sealed partial class SettingEditorSelector : DataTemplateSelector
 {
     public DataTemplate? Slider { get; set; }
     public DataTemplate? Toggle { get; set; }
+    public DataTemplate? Startup { get; set; }
     public DataTemplate? Choice { get; set; }
+    public DataTemplate? Device { get; set; }
     public DataTemplate? Shortcut { get; set; }
     public DataTemplate? Link { get; set; }
     public DataTemplate? Backup { get; set; }
@@ -19,7 +21,9 @@ public sealed partial class SettingEditorSelector : DataTemplateSelector
     {
         SliderSetting => Slider,
         ToggleSetting => Toggle,
+        StartupSetting => Startup,
         ChoiceSetting => Choice,
+        DeviceSetting => Device,
         ShortcutSetting => Shortcut,
         LinkSetting => Link,
         BackupSetting => Backup,

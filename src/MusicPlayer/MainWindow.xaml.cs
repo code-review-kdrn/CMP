@@ -26,9 +26,10 @@ public sealed partial class MainWindow : Window
     private const double ListGap = 36;          // 재생 화면과 재생목록 사이
     private const double MinPlayWidth = 440, MinListWidth = 200;    // 경계선을 끌어 줄일 수 있는 한계
     private const double CompactBelow = 480;    // 창 높이가 이보다 낮으면 납작한 레이아웃
+    private const double MenuHeight = 540, MinMenuHeight = 220, MenuGap = 12;     // 납작한 창에서 버튼에 붙여 여는 재생목록
     private const double CaptionButtons = 144;  // 오른쪽 위 최소화·최대화·닫기 자리
-    private const double TitleButtonsWidth = 76;        // 납작한 창에서 그 왼쪽에 놓이는 설정과 창 바꾸기 버튼의 폭
-    private const double WorkSpace = 34;        // 납작한 창에서 뒤에서 일하는 중이라는 표시가 차지하는 폭
+    private const double TitleButtonsWidth = 116;       // 납작한 창에서 그 왼쪽에 놓이는 설정, 창 바꾸기, 재생목록 버튼의 폭
+    private const double TitleButtonsBottom = 42;       // 그 버튼들의 아래 끝
 
     private readonly AppSettings _settings;
     private readonly Player _player;
@@ -41,7 +42,9 @@ public sealed partial class MainWindow : Window
     private readonly DispatcherTimer _openTimer = new() { Interval = Gather };
     private readonly DispatcherTimer _restTimer = new() { Interval = TimeSpan.FromSeconds(0.5) };
     private SettingsWindow? _settingsWindow;
+    private readonly HashSet<int> _sharedReasons = [];      // 독점 모드 대신 공유 모드로 재생한다고 이미 알린 이유
     private bool _compact;
+    private bool _listOpen;                     // 납작한 창에서 재생목록을 버튼에 붙여 열어 두었다
     private bool _choosing;                     // 파일 선택 창이 떠 있다
     private bool _tabbing;                      // Tab으로 버튼 사이를 옮겨 다니는 중
     private WindowBounds? _full, _mini;         // 큰 창과 납작한 창을 서로 바꾸기 전의 자리. 바꾼 적이 없으면 null
@@ -58,10 +61,12 @@ public sealed partial class MainWindow : Window
         player.Shuffle = settings.Shuffle;
         player.Repeat = settings.Repeat;
         player.Fade = settings.Fade;
+        ApplyOutput();
         ListButton.IsChecked = settings.ShowList;
 
         _commands = BuildCommands(settings, player);
         Root.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler(Root_PointerPressed), true);
+        ListHost.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler(Root_PointerPressed), true);     // 버튼에 붙여 연 재생목록의 입력은 Root로 오지 않는다
         var mediaKeys = new MediaKeys(WinRT.Interop.WindowNative.GetWindowHandle(this), player);
 
         NowPlaying.Attach(player, settings, theme);
@@ -69,9 +74,11 @@ public sealed partial class MainWindow : Window
         Missing.Attach(library, Playlist);
         NowPlaying.Noticed += ShowNotice;
         Playlist.Noticed += ShowNotice;
+        player.Shared += ShowSharedReason;
         library.Renewed += () => ShowNotice(Strings.MetadataRenewed);
         player.StateChanged += async () => await library.CheckCurrentAsync();
         Playlist.AddRequested += ChooseFiles;
+        Playlist.Picked += ListMenu.Hide;
         _noticeTimer.Tick += (_, _) => { _noticeTimer.Stop(); Notice.Hide(); };
 
         // 짧은 일이 잇달아 끝나고 시작될 때 깜빡이지 않게, 조금 더 돌다가 멈춘다
@@ -94,6 +101,7 @@ public sealed partial class MainWindow : Window
         settings.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(AppSettings.AlwaysOnTop)) ApplyAlwaysOnTop(); };
         ApplyAlwaysOnTop();
         settings.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(AppSettings.Fade)) player.Fade = settings.Fade; };
+        settings.PropertyChanged += (_, e) => { if (e.PropertyName is nameof(AppSettings.OutputDevice) or nameof(AppSettings.ExclusiveMode)) ApplyOutput(); };
 
         Languages.Changed += ShowLanguage;
         ShowLanguage();
@@ -153,7 +161,7 @@ public sealed partial class MainWindow : Window
         AppWindow.Changed += (_, e) =>
         {
             if (e.DidPresenterChange || e.DidSizeChange) Glass.FillsScreen = Presenter.State == OverlappedPresenterState.Maximized;
-            if (e.DidPresenterChange || e.DidSizeChange || e.DidPositionChange) RememberPlacement();
+            if (e.DidPresenterChange || e.DidSizeChange || e.DidPositionChange) { ListMenu.Hide(); RememberPlacement(); }
         };
         if (_settings.Window is { Maximized: true }) Presenter.Maximize();
     }
@@ -206,6 +214,18 @@ public sealed partial class MainWindow : Window
 
     private void ApplyGlass() => Glass.Apply(_theme.Glass);
 
+    private void ApplyOutput()
+    {
+        _sharedReasons.Clear();
+        _player.Output = new(_settings.OutputDevice?.Id, _settings.ExclusiveMode);
+    }
+
+    // 장치가 받지 않는 형식의 곡이 이어질 때 곡마다 알리지 않게, 같은 이유는 설정을 바꾸기 전까지 한 번만 알린다
+    private void ShowSharedReason(Exception error)
+    {
+        if (_sharedReasons.Add(error.HResult)) ShowNotice(Strings.SharedInstead(Reasons.Of(error)));
+    }
+
     private void ApplyAlwaysOnTop() => Presenter.IsAlwaysOnTop = _settings.AlwaysOnTop;
 
     // 이 창에 바로 놓인 글자를 다시 쓴다. 안에 든 화면들은 저마다 한다
@@ -235,7 +255,43 @@ public sealed partial class MainWindow : Window
 
     private void List_Click(object sender, RoutedEventArgs e)
     {
-        _settings.ShowList = ListButton.IsChecked == true;
+        if (_compact) OpenListMenu();
+        else _settings.ShowList = ListButton.IsChecked == true;
+        UpdateLayoutMode();
+    }
+
+    // 납작한 창에서는 재생목록을 버튼에 붙은 메뉴처럼 연다. 창 밖으로도 나오고, 다른 곳을 누르거나 곡을 고르면 닫힌다
+    private void OpenListMenu()
+    {
+        if (_listOpen) { ListMenu.Hide(); return; }
+        _listOpen = true;
+        Body.Children.Remove(Playlist);
+        ListHost.Child = Playlist;
+        Playlist.Visibility = Visibility.Visible;
+        Playlist.AsMenu = true;
+        Playlist.ShowCurrent();
+
+        // 화면에서 자리가 넉넉한 쪽으로 연다. 둘 다 모자라면 그만큼 줄인다
+        double scale = Root.XamlRoot.RasterizationScale;
+        var area = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Nearest).WorkArea;
+        double top = (AppWindow.Position.Y - area.Y) / scale, screen = area.Height / scale;
+        double above = top + TitleButtonsBottom - ListButton.ActualHeight - MenuGap, below = screen - top - TitleButtonsBottom - MenuGap;
+        bool up = below < MenuHeight && above > below;
+        ListHost.Height = Math.Clamp(up ? above : below, MinMenuHeight, MenuHeight);
+        ListMenu.Placement = up ? FlyoutPlacementMode.TopEdgeAlignedRight : FlyoutPlacementMode.BottomEdgeAlignedRight;
+        ListMenu.ShowAt(ListButton);
+    }
+
+    // 그대로 두면 맨 앞의 버튼이 포커스를 받는다
+    private void ListMenu_Opened(object? sender, object e) => Playlist.FocusCurrent();
+
+    private void ListMenu_Closed(object? sender, object e)
+    {
+        _listOpen = false;
+        Playlist.AsMenu = false;
+        ListHost.Child = null;
+        Body.Children.Insert(Body.Children.IndexOf(ListEdge), Playlist);
+        Playlist.ShowCurrent();      // 큰 창으로 바꾸면 지금 곡부터 보이게
         UpdateLayoutMode();
     }
 
@@ -254,23 +310,24 @@ public sealed partial class MainWindow : Window
         TitleButtons.HorizontalAlignment = c ? HorizontalAlignment.Right : HorizontalAlignment.Left;
         TitleButtons.Margin = c ? new Thickness(0, 4, CaptionButtons, 0) : new Thickness(14, 4, 0, 0);
         WorkRing.Margin = new Thickness(0, 4, CaptionButtons + (c ? TitleButtonsWidth + 12 : 32), 0);
-        DragArea.Margin = c ? new Thickness(0, 0, CaptionButtons + 80, 0) : new Thickness(136, 0, 0, 0);
+        DragArea.Margin = c ? new Thickness(0, 0, CaptionButtons + TitleButtonsWidth + 4, 0) : new Thickness(136, 0, 0, 0);
         Signature.Visibility = c ? Visibility.Collapsed : Visibility.Visible;      // 납작한 창에서는 곡 이름과 겹친다
         MiniButton.Content = GlassWindow.IsWindows11 ? (c ? "\uEE47" : "\uEE49") : (c ? "\uE2B4" : "\uE2B3");      // Windows 10 글꼴에는 앞의 둘이 없다
         MiniButton.SetLabel(c ? Strings.ToFullWindow : Strings.ToMiniWindow);
 
-        // 재생목록은 충분히 넓고 높은 창에서만 보인다
+        // 재생목록은 충분히 넓고 높은 창에서만 옆에 보인다. 납작한 창에서는 버튼을 누르면 열린다 (OpenListMenu)
         bool fits = !c && w >= 940;
         bool show = _settings.ShowList && fits;
-        ListButton.Visibility = c ? Visibility.Collapsed : Visibility.Visible;
-        ListButton.IsEnabled = fits;
-        Playlist.Visibility = ListEdge.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        ListButton.IsEnabled = c || fits;
+        ListButton.IsChecked = c ? _listOpen : _settings.ShowList;
+        ListEdge.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        if (!_listOpen) Playlist.Visibility = ListEdge.Visibility;
         double shared = w - Body.Padding.Left - Body.Padding.Right - ListGap;
         ListColumn.Width = new GridLength(show ? Math.Clamp(shared * _settings.ListShare / 100, MinListWidth, shared - MinPlayWidth) : 0);
         Body.ColumnSpacing = show ? ListGap : 0;
 
         const double rim = 4;       // 창 테두리는 가리지 않는다
-        NowPlaying.SetLayout(c, w, h, artSize: h - pad * 2, titleInset: CaptionButtons + TitleButtonsWidth + WorkSpace,
+        NowPlaying.SetLayout(c, w, h, artSize: h - pad * 2, titleTop: TitleButtonsBottom - pad,
             left: Body.Padding.Left - rim, right: show ? ListGap : Body.Padding.Right - rim);
     }
 
@@ -304,7 +361,11 @@ public sealed partial class MainWindow : Window
     {
         _tabbing = false;
         if (!IsBlank(e.OriginalSource as DependencyObject)) return;
-        if (Typing) ListButton.Focus(FocusState.Pointer);      // 빈 곳을 눌러도 글자 칸에 남아 있으면 단축키를 쓸 수 없다
+        if (Typing)     // 빈 곳을 눌러도 글자 칸에 남아 있으면 단축키를 쓸 수 없다
+        {
+            if (_listOpen) Playlist.FocusList();
+            else ListButton.Focus(FocusState.Pointer);
+        }
         // Ctrl을 누르고 빈 곳에서 끌면 고른 곡에 더한다
         if (!e.KeyModifiers.HasFlag(VirtualKeyModifiers.Control)) Playlist.ClearSelection();
     }

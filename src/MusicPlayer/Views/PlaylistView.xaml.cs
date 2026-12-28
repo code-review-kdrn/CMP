@@ -49,7 +49,8 @@ public sealed partial class PlaylistView : UserControl
         _infoTimer.Tick += (_, _) => ShowInfo();
         _searchTimer.Tick += (_, _) => Search();
         SizeChanged += (_, _) => DispatcherQueue.TryEnqueue(ChooseRows);
-        Loaded += (_, _) => { XamlRoot.Changed += (_, _) => FitArt(); FitArt(); };
+        Loaded += WatchScale;
+        Unloaded += (_, _) => { _browsing = false; HideInfo(); };       // 버튼에 붙여 열었다가 닫으면 마우스가 나갔다는 알림이 오지 않는다
         PointerEntered += (_, _) => _browsing = true;
         PointerExited += (_, _) => _browsing = false;
         PointerCanceled += (_, _) => _browsing = false;
@@ -59,10 +60,20 @@ public sealed partial class PlaylistView : UserControl
 
         // 직접 넘기거나 누르면 저절로 스크롤되던 것은 멈춘다
         void TakeOver() { HideInfo(); _scroll?.Stop(); }
+
+        // 다른 자리로 옮겨질 때마다 Loaded가 다시 오므로 한 번만 듣는다
+        void WatchScale(object sender, RoutedEventArgs e)
+        {
+            Loaded -= WatchScale;
+            XamlRoot.Changed += (_, _) => FitArt();
+            FitArt();
+        }
     }
 
     /// <summary>파일을 골라 넣겠다고 버튼을 눌렀다.</summary>
     public event Action? AddRequested;
+    /// <summary>재생할 곡을 골랐다.</summary>
+    public event Action? Picked;
     /// <summary>잠깐 띄워 알릴 말.</summary>
     public event Action<string>? Noticed;
 
@@ -115,6 +126,32 @@ public sealed partial class PlaylistView : UserControl
         }
     }
 
+    /// <summary>버튼에 붙은 메뉴처럼 열려 있는지. 간소한 줄로 보여주고, 한 번 눌러 재생한다. 닫을 때는 찾던 말과 고른 곡을 지운다.</summary>
+    public bool AsMenu
+    {
+        get;
+        set
+        {
+            field = value;
+            ChooseRows();
+            if (value) return;
+            SearchBox.Text = "";
+            Search();
+            ClearSelection();
+        }
+    }
+
+    /// <summary>지금 곡을 스크롤 없이 바로 가운데에 보여준다.</summary>
+    public void ShowCurrent()
+    {
+        if (_player.Current is not { } track) return;
+        _jump = true;
+        BringToCenter(track);
+    }
+
+    /// <summary>지금 곡의 줄로 포커스를 옮긴다.</summary>
+    public void FocusCurrent() => (TrackList.ContainerFromItem(_player.Current) as Control ?? TrackList).Focus(FocusState.Programmatic);
+
     public void ClearSelection() => TrackList.SelectedItems.Clear();
 
     /// <summary>지금 곡과 예약한 다음 곡은 또렷하게, 파일이 없는 곡은 더 옅게 보여준다.</summary>
@@ -153,7 +190,9 @@ public sealed partial class PlaylistView : UserControl
     private void Play(Track track)
     {
         int i = _player.Tracks.IndexOf(track);
-        if (i >= 0) _player.Play(i);
+        if (i < 0) return;
+        _player.Play(i);
+        Picked?.Invoke();
     }
 
     // 예약한 곡이면 취소한다. 메뉴가 열려 있는 사이 목록에서 빠졌을 수 있다
@@ -206,12 +245,12 @@ public sealed partial class PlaylistView : UserControl
                 Search();
                 if (!Searching || _found.Count == 0) return;
                 Play(_found[0]);
-                LeaveSearchBox();
+                FocusList();
                 break;
             case VirtualKey.Escape:
                 SearchBox.Text = "";
                 Search();
-                LeaveSearchBox();
+                FocusList();
                 PlaceTools(false);      // 목록이 비어 있으면 포커스가 옮겨지지 않는다
                 break;
             default: return;
@@ -219,10 +258,10 @@ public sealed partial class PlaylistView : UserControl
         e.Handled = true;
     }
 
-    // 이어서 단축키를 쓸 수 있게 목록으로 옮긴다. 방금 바뀐 줄이 만들어져 있어야 옮겨진다
-    private void LeaveSearchBox()
+    /// <summary>검색창을 떠나 이어서 단축키를 쓸 수 있게 목록으로 포커스를 옮긴다.</summary>
+    public void FocusList()
     {
-        TrackList.UpdateLayout();
+        TrackList.UpdateLayout();       // 방금 바뀐 줄이 만들어져 있어야 옮겨진다
         TrackList.Focus(FocusState.Programmatic);
     }
 
@@ -326,7 +365,7 @@ public sealed partial class PlaylistView : UserControl
     // 폭에 맞는 줄 모양을 고른다. 보던 곡은 그대로 화면 가운데에 둔다
     private void ChooseRows()
     {
-        bool simple = ActualWidth < SimpleBelow;
+        bool simple = AsMenu || ActualWidth < SimpleBelow;
         if (simple == _simple || Visibility != Visibility.Visible) return;
         _simple = simple;
         ReservedBadge.Visibility = simple ? Visibility.Collapsed : Visibility.Visible;
@@ -373,7 +412,9 @@ public sealed partial class PlaylistView : UserControl
     private void ScrollToWanted()
     {
         if (_wanted is not { } track) return;
-        if (Visibility != Visibility.Visible || _scroll is null) { _jump = true; return; }
+        TrackList.UpdateLayout();       // 버튼에 붙여 막 열 때는 보이더라도 잠깐 높이가 없다
+        if (Visibility != Visibility.Visible || _scroll is null || TrackList.ActualHeight == 0) { _jump = true; return; }
+        ChooseRows();       // 줄 높이가 나중에 바뀌면 가운데가 어긋난다
         _wanted = null;
         if (_drag is { Active: true } || _drop is { Active: true }) return;      // 끄는 중에는 잡은 줄이나 놓을 자리가 달아나지 않게 둔다
         if (!_wantedMoves && !_jump && _scroll.Shows(track)) return;
@@ -386,6 +427,7 @@ public sealed partial class PlaylistView : UserControl
     // 목록이 처음 화면에 나타나야 그 안의 스크롤 영역이 생긴다
     private void TrackList_SizeChanged(object sender, SizeChangedEventArgs e)
     {
+        if (e.PreviousSize.Height == 0) DispatcherQueue.TryEnqueue(ScrollToWanted);
         if (_drag is not null || TrackList.Find<ScrollViewer>() is not { } scroller || scroller.Find<ScrollContentPresenter>() is not { } content) return;
         _scroll = new PlaylistScroll(TrackList, scroller);
         _removal = new PlaylistRemoval(TrackList, scroller);
@@ -558,7 +600,8 @@ public sealed partial class PlaylistView : UserControl
         SortButton.Focus(FocusState.Pointer);       // 검색창에 남아 있으면 단축키를 쓸 수 없다
     }
 
-    // 연달아 지울 때 재생으로 이어지지 않게 막는다
+    // 지울 때 재생으로 이어지지 않게 막는다
+    private void RemoveRow_Tapped(object sender, TappedRoutedEventArgs e) => e.Handled = true;
     private void RemoveRow_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e) => e.Handled = true;
 
     private void Row_PointerEntered(object sender, PointerRoutedEventArgs e) => ShowRemoveButton(sender, true);
@@ -581,6 +624,15 @@ public sealed partial class PlaylistView : UserControl
     }
 
     // ------------------------------------------------------------ 입력
+
+    // 메뉴처럼 열었을 때는 한 번 누르면 재생한다. Ctrl이나 Shift를 누르고 있으면 여러 곡을 고르는 중이다
+    private void TrackList_Tapped(object sender, TappedRoutedEventArgs e)
+    {
+        if (!AsMenu || Held(VirtualKey.Control) || Held(VirtualKey.Shift)) return;
+        if (TrackAt(e.OriginalSource) is { } track) Play(track);
+
+        static bool Held(VirtualKey key) => InputKeyboardSource.GetKeyStateForCurrentThread(key).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
+    }
 
     private void TrackList_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
     {

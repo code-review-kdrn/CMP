@@ -26,12 +26,30 @@
                         <ToggleSwitch MinWidth="0" OnContent="" OffContent="" Margin="0,0,-12,0" IsOn="{x:Bind Value, Mode=TwoWay}" AutomationProperties.Name="{x:Bind Label}" />
                     </DataTemplate>
                 </settings:SettingEditorSelector.Toggle>
+                <settings:SettingEditorSelector.Startup>
+                    <DataTemplate x:DataType="settings:StartupSetting">
+                        <ToggleSwitch MinWidth="0" OnContent="" OffContent="" Margin="0,0,-12,0" IsOn="{x:Bind Value, Mode=TwoWay}" AutomationProperties.Name="{x:Bind Label}" />
+                    </DataTemplate>
+                </settings:SettingEditorSelector.Startup>
                 <settings:SettingEditorSelector.Choice>
                     <DataTemplate x:DataType="settings:ChoiceSetting">
                         <ComboBox MinWidth="170" ItemsSource="{x:Bind Choices}" DisplayMemberPath="Name"
                                   SelectedIndex="{x:Bind SelectedIndex, Mode=TwoWay}" AutomationProperties.Name="{x:Bind Label}" />
                     </DataTemplate>
                 </settings:SettingEditorSelector.Choice>
+                <settings:SettingEditorSelector.Device>
+                    <DataTemplate x:DataType="settings:DeviceSetting">
+                        <!-- 장치 이름은 길 때가 많아 폭을 정해 두고 넘치면 줄인다 -->
+                        <ComboBox Width="260" ItemsSource="{x:Bind Names, Mode=OneWay}"
+                                  SelectedIndex="{x:Bind SelectedIndex, Mode=TwoWay}" AutomationProperties.Name="{x:Bind Label}">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="x:String">
+                                    <TextBlock Text="{x:Bind}" TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind}" />
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                    </DataTemplate>
+                </settings:SettingEditorSelector.Device>
                 <settings:SettingEditorSelector.Shortcut>
                     <DataTemplate x:DataType="settings:ShortcutSetting">
                         <settings:ShortcutEditor Item="{x:Bind}" />

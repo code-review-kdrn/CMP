@@ -212,6 +212,10 @@ Root: HKCU; Subkey: "Software\{#Id}\Capabilities"; ValueType: string; ValueName:
 Root: HKCU; Subkey: "Software\{#Id}\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "{cm:AppDescription}"
 Root: HKCU; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "{#Id}"; ValueData: "Software\{#Id}\Capabilities"; Flags: uninsdeletevalue
 
+; 윈도우를 시작할 때 자동 실행. 플레이어의 설정에서 켜므로(Startup.cs) 설치할 때는 건드리지 않고, 제거할 때만 지운다
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "{#Id}"; Flags: uninsdeletevalue dontcreatekey
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"; ValueType: none; ValueName: "{#Id}"; Flags: uninsdeletevalue dontcreatekey
+
 ; 우클릭 메뉴로 고른 파일을 한 번에 받는다. 명령줄로 받으면 100개가 넘을 때 메뉴가 사라진다
 Root: HKCU; Subkey: "Software\Classes\CLSID\{{{#MenuClass}}"; ValueType: string; ValueData: "{#Name}"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\CLSID\{{{#MenuClass}}\LocalServer32"; ValueType: string; ValueData: """{app}\{#Exe}"""

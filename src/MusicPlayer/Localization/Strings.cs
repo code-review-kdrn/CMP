@@ -40,6 +40,10 @@ public static class Strings
     public static string UnsupportedFile => In("파일이 손상되었거나 지원하지 않는 형식입니다", "The file is damaged or in an unsupported format", "ファイルが壊れているか、対応していない形式です");
     public static string NoOutputDevice => In("소리를 낼 장치가 없습니다", "No audio output device was found", "音声の出力デバイスがありません");
     public static string OutputDeviceFailed => In("출력 장치를 쓸 수 없습니다", "The audio output device can't be used", "音声の出力デバイスを使用できません");
+    public static string OutputDeviceInUse => In("다른 프로그램이 출력 장치를 쓰고 있습니다", "Another program is using the audio output device", "ほかのプログラムが音声の出力デバイスを使用しています");
+    public static string ExclusiveNotAllowed => In("윈도우에서 이 장치의 독점 모드가 꺼져 있습니다", "Exclusive mode is turned off for this device in Windows", "Windows でこのデバイスの排他モードがオフになっています");
+    public static string UnsupportedByDevice => In("출력 장치가 이 곡의 형식을 지원하지 않습니다", "The audio output device doesn't support this song's format", "出力デバイスがこの曲の形式に対応していません");
+    public static string SharedInstead(string reason) => In($"공유 모드로 재생합니다: {reason}", $"Playing in shared mode: {reason}", $"共有モードで再生します: {reason}");
     public static string UnknownError(string code) => In($"알 수 없는 오류 ({code})", $"Unknown error ({code})", $"不明なエラー ({code})");
     public static string SeekPosition => In("재생 위치", "Playback position", "再生位置");
     public static string ShowElapsed => In("지난 시간 보기", "Show elapsed time", "経過時間を表示");
@@ -188,6 +192,15 @@ public static class Strings
     public static string Fade => In("소리 페이드", "Fade sound", "フェード");
     public static string FadeHint => In("재생 상태가 바뀔 때 페이드를 적용합니다", "Applies a fade when the playback state changes", "再生状態が変わるときにフェードを適用します");
 
+    public static string Output => In("출력", "Output", "出力");
+    public static string OutputDevice => In("출력 장치", "Output device", "出力デバイス");
+    public static string DefaultDevice => In("윈도우 기본 장치", "Windows default device", "Windows の既定のデバイス");
+    public static string NotConnected(string name) => In($"{name} (연결 안 됨)", $"{name} (not connected)", $"{name} (未接続)");
+    public static string ExclusiveMode => In("WASAPI 독점 모드", "WASAPI exclusive mode", "WASAPI 排他モード");
+    public static string ExclusiveModeHint => In("윈도우의 변환 없이 출력합니다. 재생하는 동안 다른 앱의 소리는 나지 않습니다",
+        "Plays without conversion by Windows. Other apps are silent during playback",
+        "Windows による変換なしで出力します。再生中はほかのアプリの音が出ません");
+
     public static string Shortcuts => In("단축키", "Shortcuts", "ショートカット");
     public static string PlayPause => In("재생 / 일시정지", "Play / Pause", "再生 / 一時停止");
     public static string PlaySelected => In("고른 곡 재생", "Play selected song", "選んだ曲を再生");
@@ -218,6 +231,8 @@ public static class Strings
     public static string Language => In("언어 (Language)", "Language", "言語 (Language)");
     public static string DisplayLanguage => In("표시 언어", "Display language", "表示言語");
     public static string SystemLanguage => In("윈도우 언어 따르기", "Same as Windows", "Windows の言語に合わせる");
+    public static string Startup => In("시작", "Startup", "起動");
+    public static string RunAtLogin => In("윈도우를 시작할 때 자동 실행", "Start with Windows", "Windows の起動時に自動で起動");
     public static string FileLinks => In("탐색기 연결", "File associations", "ファイルの関連付け");
     public static string OpenMusicFiles => In("음악 파일을 이 플레이어로 열기", "Open music files with this player", "音楽ファイルをこのプレーヤーで開く");
     public static string OpenMusicFilesHint => In("윈도우 설정을 열고 자동으로 일괄 처리합니다", "Opens Windows Settings and changes them all automatically", "Windows の設定を開いて自動で一括処理します");

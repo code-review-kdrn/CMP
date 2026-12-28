@@ -50,7 +50,7 @@
                 <TextBlock Grid.Column="2" Text="{x:Bind DurationText, Mode=OneWay}" Margin="0,0,8,0" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="14" Foreground="{StaticResource TextSoft}" />
                 <!-- 마우스를 올린 줄에만 시간 대신 보인다 -->
                 <Button Grid.Column="2" HorizontalAlignment="Right" Style="{StaticResource IconButton}" Width="32" Height="32" FontSize="12" Content="&#xE711;" Visibility="Collapsed" IsTabStop="False"
-                        Click="RemoveRow_Click" DoubleTapped="RemoveRow_DoubleTapped"
+                        Click="RemoveRow_Click" Tapped="RemoveRow_Tapped" DoubleTapped="RemoveRow_DoubleTapped"
                         PointerEntered="RemoveRow_PointerEntered" PointerMoved="RemoveRow_PointerMoved" ToolTipService.ToolTip="{x:Bind text:Strings.RemoveFromList}" AutomationProperties.Name="{x:Bind text:Strings.RemoveFromList}" />
             </Grid>
         </DataTemplate>
@@ -77,7 +77,7 @@
                     <TextBlock Text="{x:Bind Artist, Mode=OneWay}" FontSize="11" TextTrimming="CharacterEllipsis" Foreground="{StaticResource TextSoft}" />
                 </StackPanel>
                 <Button Grid.Column="1" Style="{StaticResource IconButton}" Width="24" Height="24" FontSize="10" Content="&#xE711;" Visibility="Collapsed" IsTabStop="False"
-                        Click="RemoveRow_Click" DoubleTapped="RemoveRow_DoubleTapped"
+                        Click="RemoveRow_Click" Tapped="RemoveRow_Tapped" DoubleTapped="RemoveRow_DoubleTapped"
                         PointerEntered="RemoveRow_PointerEntered" PointerMoved="RemoveRow_PointerMoved" ToolTipService.ToolTip="{x:Bind text:Strings.RemoveFromList}" AutomationProperties.Name="{x:Bind text:Strings.RemoveFromList}" />
             </Grid>
         </DataTemplate>
@@ -126,7 +126,7 @@
                 <Button x:Name="SavedButton" Style="{StaticResource IconButton}" Width="34" Height="34" FontSize="15" Content="&#xE8F1;" Click="Saved_Click"
                         ToolTipService.ToolTip="{x:Bind text:Strings.SavedPlaylistsHint}" AutomationProperties.Name="{x:Bind text:Strings.SavedPlaylistsHint}">
                     <FlyoutBase.AttachedFlyout>
-                        <Flyout x:Name="SavedFlyout" Placement="BottomEdgeAlignedRight">
+                        <Flyout x:Name="SavedFlyout" ShouldConstrainToRootBounds="False" Placement="BottomEdgeAlignedRight">
                             <views:SavedPlaylistsView x:Name="Saved" />
                         </Flyout>
                     </FlyoutBase.AttachedFlyout>
@@ -144,7 +144,7 @@
 
             <!-- 한 번 누르면 고르기(Ctrl·Shift로 여러 곡), 두 번 누르면 재생, 끌면 여러 곡 고르기나 순서 바꾸기, 오른쪽 버튼으로 끌면 스크롤(PlaylistDrag) -->
             <ListView x:Name="TrackList" ItemTemplate="{StaticResource FullRow}" Margin="12,0,0,0" SelectionMode="Extended" SizeChanged="TrackList_SizeChanged"
-                      PointerPressed="TrackList_PointerPressed" DoubleTapped="TrackList_DoubleTapped"
+                      PointerPressed="TrackList_PointerPressed" Tapped="TrackList_Tapped" DoubleTapped="TrackList_DoubleTapped"
                       PreviewKeyDown="TrackList_PreviewKeyDown" ContextRequested="TrackList_ContextRequested" AutomationProperties.Name="{x:Bind text:Strings.PlaylistSongs}">
                 <ListView.ItemContainerStyle>
                     <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
@@ -253,7 +253,7 @@
                 <Button x:Name="ClearButton" Style="{StaticResource IconButton}" Width="28" Height="28" Margin="4,0,-7,0" FontSize="14" Content="&#xE74D;" IsTabStop="False"
                         ToolTipService.ToolTip="{x:Bind text:Strings.ClearPlaylist}" AutomationProperties.Name="{x:Bind text:Strings.ClearPlaylist}">
                     <Button.Flyout>
-                        <Flyout x:Name="ClearFlyout" Placement="TopEdgeAlignedRight">
+                        <Flyout x:Name="ClearFlyout" ShouldConstrainToRootBounds="False" Placement="TopEdgeAlignedRight">
                             <StackPanel Width="250">
                                 <TextBlock Text="{x:Bind text:Strings.ClearQuestion}" Style="{StaticResource PopupTitle}" />
                                 <TextBlock Text="{x:Bind text:Strings.FilesStay}" Style="{StaticResource PopupText}" />

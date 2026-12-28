@@ -13,6 +13,9 @@ public static class Reasons
         0x80070026 => Strings.UnsupportedFile,          // 파일이 중간에 끝남
         0x80070005 => Strings.AccessDenied,
         0x80070490 => Strings.NoOutputDevice,           // 기본 출력 장치를 찾을 때만 나온다
+        0x88890008 => Strings.UnsupportedByDevice,      // AUDCLNT_E_UNSUPPORTED_FORMAT
+        0x8889000A => Strings.OutputDeviceInUse,        // AUDCLNT_E_DEVICE_IN_USE
+        0x8889000E => Strings.ExclusiveNotAllowed,      // AUDCLNT_E_EXCLUSIVE_MODE_NOT_ALLOWED
         >= 0x88890000 and <= 0x8889FFFF => Strings.OutputDeviceFailed,      // AUDCLNT_E_*
         >= 0xC00D0000 and <= 0xC00DFFFF => Strings.UnsupportedFile,         // MF_E_*
         var code => Strings.UnknownError($"0x{code:X8}"),

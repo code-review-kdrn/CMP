@@ -62,6 +62,8 @@ Everything is included, so you can install it without an internet connection or 
 - The glass takes on the most prominent color in the album art. You can also choose from 4 preset glass colors and 7 spectrum colors.
 - To save GPU power, the background blur pauses while you drag the window, and drawing pauses while it's minimized.
 - The full window and the mini window each remember their own size and position.
+- You can open the playlist from a button in the mini window too.
+- The player shows the format and quality of the current song.
 - On a slower PC, you can turn off "Maximum quality" for the spectrum and the album art in the playlist to lighten the load.
 
 **Playback**
@@ -69,6 +71,8 @@ Everything is included, so you can install it without an internet connection or 
 - The sound fades when you play, pause or change songs. You can turn this off in Settings.
 - Lyrics come in small, medium or large text. If you scroll by hand while "Auto-scroll" is on, it carries on from there.
 - If you switch the sound output device in Windows, playback carries on through the new one.
+- You can also choose the output device in Settings.
+- WASAPI exclusive mode is supported. You can turn it on in Settings. Other apps are silent during playback.
 
 **Playlist**
 - Drag the divider to resize the list. Make it narrow enough and it switches to a compact view.
@@ -83,6 +87,9 @@ Everything is included, so you can install it without an internet connection or 
 **Backup and updates**
 - You can export your settings and playlists to a single file and restore them from it. Music files aren't included.
 - When a new version is out, a dot appears on the Settings button. Nothing is downloaded or installed automatically.
+
+**Startup**
+- CMP can start automatically with Windows. Turn it on from the Program page in Settings.
 
 **Languages**
 - CMP follows your Windows language at first, and you can change it on the Program page in Settings. If Windows is in any other language, the app is shown in English.

@@ -29,7 +29,22 @@
                 <Ellipse x:Name="UpdateDot" Width="4" Height="4" Margin="0,0,0,3" HorizontalAlignment="Center" VerticalAlignment="Bottom" Fill="{StaticResource UpdateDot}" Visibility="Collapsed" IsHitTestVisible="False" />
             </Grid>
             <Button x:Name="MiniButton" Style="{StaticResource IconButton}" FontSize="15" Click="Mini_Click" />
-            <ToggleButton x:Name="ListButton" Style="{StaticResource IconToggle}" Content="&#xE8FD;" IsChecked="True" Click="List_Click" ToolTipService.ToolTip="{x:Bind text:Strings.Playlist}" AutomationProperties.Name="{x:Bind text:Strings.Playlist}" />
+            <ToggleButton x:Name="ListButton" Style="{StaticResource IconToggle}" Content="&#xE8FD;" IsChecked="True" Click="List_Click" ToolTipService.ToolTip="{x:Bind text:Strings.Playlist}" AutomationProperties.Name="{x:Bind text:Strings.Playlist}">
+                <FlyoutBase.AttachedFlyout>
+                    <!-- 납작한 창에서만 연다. 열려 있는 동안 재생목록을 이 안으로 옮겨 온다 (OpenListMenu) -->
+                    <Flyout x:Name="ListMenu" ShouldConstrainToRootBounds="False" Opened="ListMenu_Opened" Closed="ListMenu_Closed">
+                        <Flyout.FlyoutPresenterStyle>
+                            <Style TargetType="FlyoutPresenter" BasedOn="{StaticResource DefaultFlyoutPresenterStyle}">
+                                <Setter Property="Padding" Value="0" />
+                                <Setter Property="ScrollViewer.VerticalScrollMode" Value="Disabled" />
+                                <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled" />
+                            </Style>
+                        </Flyout.FlyoutPresenterStyle>
+                        <!-- 재생목록은 오른쪽 여백이 13 좁다. 좌우를 맞추고 스크롤바도 끝에서 띄운다 -->
+                        <Border x:Name="ListHost" Width="380" Padding="0,12,13,16" Background="Transparent" PreviewKeyDown="Root_PreviewKeyDown" />
+                    </Flyout>
+                </FlyoutBase.AttachedFlyout>
+            </ToggleButton>
         </StackPanel>
 
         <!-- 뒤에서 일이 돌고 있는 동안 창 버튼 왼쪽에서 돈다 -->

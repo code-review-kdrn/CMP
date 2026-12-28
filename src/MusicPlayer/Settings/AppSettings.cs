@@ -74,6 +74,10 @@ public sealed class AppSettings : INotifyPropertyChanged
     public double UnmutedVolume { get; set => Set(ref field, value); } = 100;
     /// <summary>재생하거나 일시정지할 때, 이전·다음 곡으로 넘길 때 소리를 서서히 키우고 줄인다.</summary>
     public bool Fade { get; set => Set(ref field, value); } = true;
+    /// <summary>소리를 낼 장치. null이면 Windows의 기본 장치. 연결되어 있지 않으면 그동안만 기본 장치로 낸다.</summary>
+    public OutputDevice? OutputDevice { get; set => Set(ref field, value); }
+    /// <summary>WASAPI 독점 모드로 낸다.</summary>
+    public bool ExclusiveMode { get; set => Set(ref field, value); }
     public bool Shuffle { get; set => Set(ref field, value); }
     /// <summary>진행 막대 밑에 지난 시간 대신 남은 시간을 보여준다.</summary>
     public bool ShowRemaining { get; set => Set(ref field, value); }

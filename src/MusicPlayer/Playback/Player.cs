@@ -12,6 +12,7 @@ public sealed class Player
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(50) };
     private readonly OutputDevices _devices = new();
     private AudioEngine? _engine;
+    private Task _leaving = Task.CompletedTask;         // 작아지며 사라지는 곡들이 모두 장치를 놓는 때
     private double _volume = 1;
     private readonly HashSet<Track> _shuffled = [];     // 셔플로 이번 차례에 이미 재생한 곡
     // 셔플에서 이전 곡으로 되짚어 갈 길. 끝에 있는 곡이 가장 가깝다. 프로그램을 끄면 잊는다
@@ -22,7 +23,7 @@ public sealed class Player
     public Player()
     {
         _timer.Tick += (_, _) => PositionChanged?.Invoke();
-        _devices.DefaultChanged += () => _engine?.FollowDevice();
+        _devices.Changed += () => _engine?.FollowDevice();
     }
 
     public ObservableCollection<Track> Tracks { get; } = [];
@@ -73,6 +74,30 @@ public sealed class Player
     /// <summary>재생하거나 멈출 때, 이전·다음 곡으로 넘길 때 소리를 서서히 키우고 줄인다.</summary>
     public bool Fade { get; set; } = true;
 
+    /// <summary>소리를 낼 장치와 방식. 재생 중에 바꾸면 듣던 곳부터 이어 간다.</summary>
+    public OutputChoice Output
+    {
+        get;
+        set
+        {
+            if (field == value) return;
+            field = value;
+            _engine?.Use(value);
+        }
+    }
+
+    /// <summary>지금 곡을 독점 모드로 내고 있는지. 다음 곡의 장치를 여는 동안에는 앞 곡의 값을 그대로 두어 깜빡이지 않는다.</summary>
+    public bool IsExclusive
+    {
+        get;
+        private set
+        {
+            if (field == value) return;
+            field = value;
+            ExclusiveChanged?.Invoke();
+        }
+    }
+
     public TimeSpan Position
     {
         get
@@ -91,6 +116,10 @@ public sealed class Player
     /// <summary>예약한 곡이 바뀌거나 비워짐.</summary>
     public event Action? ReservedChanged;
     public event Action<Exception>? Failed;
+    /// <summary>독점 모드로 열 수 없어 공유 모드로 재생함. 오류는 그 이유.</summary>
+    public event Action<Exception>? Shared;
+    /// <summary><see cref="IsExclusive"/>가 바뀜.</summary>
+    public event Action? ExclusiveChanged;
     /// <summary>파일이 없다고 표시해 둔 곡이 재생됨.</summary>
     public event Action? Returned;
     /// <summary>곡이 목록에 들어옴 (처음 들어온 곡의 순서).</summary>
@@ -192,10 +221,11 @@ public sealed class Player
         SetPlaying(IsPlaying, fade);
     }
 
-    // 듣던 소리는 혼자 작아지다 사라지게 두고, 바로 다음 소리를 낼 수 있게 한다
+    // 듣던 소리는 혼자 작아지다 사라지게 두고, 바로 다음 소리를 낼 수 있게 한다.
+    // 독점 모드에서는 두 곡이 장치를 함께 쓸 수 없으므로, 빨리 줄이고 다음 곡은 그 뒤에 나온다
     private void FadeAway()
     {
-        _engine?.FadeAway();
+        if (_engine is not null) _leaving = Task.WhenAll(_leaving, _engine.FadeAway(Output.Exclusive));
         _engine = null;
     }
 
@@ -361,6 +391,9 @@ public sealed class Player
         IsPlaying = playing;
         if (playing) { _timer.Start(); _engine!.Play(fade); }
         else { _timer.Stop(); _engine?.Pause(fade); }
+        // 멈추는 중에 다시 튼 것이면 장치를 그대로 쥐고 있어 새로 열었다는 알림이 오지 않을 수 있다
+        if (!playing || !_engine!.WantsExclusive) IsExclusive = false;
+        else if (_engine.IsExclusive) IsExclusive = true;
         StateChanged?.Invoke();
     }
 
@@ -369,9 +402,11 @@ public sealed class Player
         if (_engine is not null) return true;
         try
         {
-            var engine = new AudioEngine(Current!.FilePath, _devices) { Volume = _volume };
+            var engine = new AudioEngine(Current!.FilePath, _devices, Output, _leaving) { Volume = _volume };
             engine.Ended += OnEnded;
             engine.Failed += e => { Select(Index); Failed?.Invoke(e); };
+            engine.Shared += e => Shared?.Invoke(e);
+            engine.ExclusiveChanged += on => { if (engine == _engine) IsExclusive = on && IsPlaying; };
             _engine = engine;
             if (Current.IsMissing) { Current.IsMissing = false; Returned?.Invoke(); }
             return true;

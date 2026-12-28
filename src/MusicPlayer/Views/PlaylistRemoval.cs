@@ -100,7 +100,7 @@ internal sealed class PlaylistRemoval(ListView list, ScrollViewer scroller)
     private void Place()
     {
         double left = _sliding ? Remaining : 1;
-        var panel = (ItemsStackPanel)list.ItemsPanelRoot;
+        if (list.ItemsPanelRoot is not ItemsStackPanel panel) return;       // 미끄러지는 사이 재생목록이 닫혔다
         for (int i = Math.Max(0, panel.FirstCacheIndex); i <= panel.LastCacheIndex; i++)
         {
             if (list.ContainerFromIndex(i) is not UIElement row) continue;

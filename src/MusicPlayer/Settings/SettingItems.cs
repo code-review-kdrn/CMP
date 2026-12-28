@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Linq.Expressions;
 using System.Reflection;
 using MusicPlayer.Localization;
+using MusicPlayer.Playback;
 
 namespace MusicPlayer.Settings;
 
@@ -132,6 +133,33 @@ public sealed class LinkSetting : SettingItem
     }
 }
 
+/// <summary>윈도우에 로그인할 때 함께 켤지 (<see cref="Startup"/>).</summary>
+public sealed class StartupSetting : SettingItem
+{
+    private static event Action? StateChanged;
+
+    public StartupSetting() => StateChanged += NotifyChanged;
+
+    public override void Close() => StateChanged -= NotifyChanged;
+
+    /// <summary>작업 관리자에서 바뀌었을 수 있으니 다시 읽는다.</summary>
+    public static void Refresh() => StateChanged?.Invoke();
+
+    public bool Value
+    {
+        get => Startup.IsOn;
+        set
+        {
+            if (value == Startup.IsOn) return;
+            Startup.Set(value);
+            Refresh();      // 바꾸지 못했으면 원래대로 보인다
+        }
+    }
+
+    public override bool CanReset => true;
+    public override void Reset() => Value = false;
+}
+
 /// <summary>보여주기만 하는 글자.</summary>
 public sealed class InfoSetting(string text) : SettingItem
 {
@@ -210,5 +238,55 @@ public sealed class ChoiceSetting(AppSettings settings, Expression<Func<AppSetti
             return 0;
         }
         set { if (value >= 0) Value = Choices[value].Id; }      // 화면이 정리될 때 -1이 들어온다
+    }
+}
+
+/// <summary>출력 장치 고르기. 장치가 연결되거나 빠지면 목록도 바뀐다.</summary>
+public sealed class DeviceSetting : SettingItem<OutputDevice?>
+{
+    private List<OutputDevice?> _devices = [];      // 첫 번째는 Windows의 기본 장치(null)
+
+    public DeviceSetting(AppSettings settings) : base(settings, x => x.OutputDevice)
+    {
+        Read();
+        OutputDevices.ListChanged += Refresh;
+    }
+
+    public override void Close()
+    {
+        base.Close();
+        OutputDevices.ListChanged -= Refresh;
+    }
+
+    private void Refresh()
+    {
+        Read();
+        NotifyChanged();
+    }
+
+    private void Read()
+    {
+        var connected = OutputDevices.List();
+        _devices = [null, .. connected];
+        string[] names = [Strings.DefaultDevice, .. connected.Select(d => d.Name)];
+        // 고른 장치가 빠져 있어도 무엇을 골랐는지 보이고, 다시 연결하면 그대로 쓴다
+        if (Value is { } chosen && connected.All(d => d.Id != chosen.Id))
+        {
+            _devices.Add(chosen);
+            names = [.. names, Strings.NotConnected(chosen.Name)];
+        }
+        Names = names;
+    }
+
+    public string[] Names { get; private set; } = [];
+
+    public int SelectedIndex
+    {
+        get => Math.Max(0, _devices.FindIndex(d => d?.Id == Value?.Id));
+        set
+        {
+            if (value < 0 || _devices[value]?.Id == Value?.Id) return;      // 목록이 바뀌는 동안 -1이 들어온다
+            Value = _devices[value];
+        }
     }
 }
