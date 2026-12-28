@@ -11,8 +11,12 @@ public sealed class Player
 {
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(50) };
     private readonly OutputDevices _devices = new();
-    private AudioEngine? _engine;
-    private Task _leaving = Task.CompletedTask;         // 작아지며 사라지는 곡들이 모두 장치를 놓는 때
+    private AudioEngine? _engine;                       // 지금 곡의 소리. 아직 틀지 않았거나 여는 중이면 null
+    private Task<AudioEngine>? _opening;                // 뒤에서 지금 곡을 여는 중. 다 열리면 그사이 바뀐 상태(재생, 위치, 음량)를 그대로 입힌다
+    private CancellationTokenSource _cancel = new();    // _opening을 그만두게 한다
+    private TimeSpan _start;                            // 열리면 시작할 위치
+    private bool _fadeIn;                               // 열리면 소리를 서서히 키운다
+    private Task _leaving = Task.CompletedTask;         // 앞서 재생하던 곡들이 모두 장치를 놓는 때
     private double _volume = 1;
     private readonly HashSet<Track> _shuffled = [];     // 셔플로 이번 차례에 이미 재생한 곡
     // 셔플에서 이전 곡으로 되짚어 갈 길. 끝에 있는 곡이 가장 가깝다. 프로그램을 끄면 잊는다
@@ -23,7 +27,7 @@ public sealed class Player
     public Player()
     {
         _timer.Tick += (_, _) => PositionChanged?.Invoke();
-        _devices.Changed += () => _engine?.FollowDevice();
+        _devices.Changed += () => { if (_engine is not null) _engine.FollowDevice(); else if (CancelOpening()) Load(); };
     }
 
     public ObservableCollection<Track> Tracks { get; } = [];
@@ -81,8 +85,10 @@ public sealed class Player
         set
         {
             if (field == value) return;
+            bool opening = CancelOpening();
             field = value;
-            _engine?.Use(value);
+            if (_engine is not null) _engine.Use(value);
+            else if (opening) Load();
         }
     }
 
@@ -102,8 +108,8 @@ public sealed class Player
     {
         get
         {
-            if (Current is null || _engine is null) return TimeSpan.Zero;
-            var p = _engine.Position;
+            if (Current is null) return TimeSpan.Zero;
+            var p = _engine?.Position ?? _start;
             return p < Current.Duration ? p : Current.Duration;
         }
     }
@@ -227,6 +233,7 @@ public sealed class Player
     {
         if (_engine is not null) _leaving = Task.WhenAll(_leaving, _engine.FadeAway(Output.Exclusive));
         _engine = null;
+        Unload();
     }
 
     public void Toggle() => SetPlaying(!IsPlaying, Fade);
@@ -240,8 +247,14 @@ public sealed class Player
 
     public void Seek(TimeSpan position)
     {
-        if (Current is null || !Load()) return;
-        _engine!.Seek(position < TimeSpan.Zero ? TimeSpan.Zero : position > Current.Duration ? Current.Duration : position);
+        if (Current is null) return;
+        position = position < TimeSpan.Zero ? TimeSpan.Zero : position > Current.Duration ? Current.Duration : position;
+        if (_engine is not null) _engine.Seek(position);
+        else
+        {
+            _start = position;
+            if (_opening is null) Load();
+        }
         PositionChanged?.Invoke();
     }
 
@@ -303,18 +316,20 @@ public sealed class Player
     /// <summary>지금 들리는 소리의 스펙트럼. 소리가 나고 있지 않으면 false.</summary>
     public bool ReadSpectrum(float[] bars)
     {
-        if (!IsPlaying || _engine is null) return false;
-        _engine.ReadSpectrum(bars);
+        if (!IsPlaying) return false;
+        if (_engine is null) Array.Clear(bars);     // 여는 중. 곧 소리가 난다
+        else _engine.ReadSpectrum(bars);
         return true;
     }
 
     /// <summary>지금 들리는 소리의 왼쪽과 오른쪽 채널 밝기(0~1). 음소거했으면 0, 재생 중이 아니면 null.</summary>
-    public (double Left, double Right)? ReadLevels() => !IsPlaying || _engine is null ? null : _volume == 0 ? (0, 0) : _engine.ReadLevels();
+    public (double Left, double Right)? ReadLevels() => !IsPlaying ? null : _volume == 0 || _engine is null ? (0, 0) : _engine.ReadLevels();
 
     public void Close()
     {
         _timer.Stop();
-        Unload();
+        _cancel.Cancel();
+        _engine?.Dispose();     // 바로 끝나므로 뒤로 미루지 않는다
         _devices.Dispose();
     }
 
@@ -387,42 +402,86 @@ public sealed class Player
     /// <param name="fade">true면 소리를 서서히 키우거나 줄인다.</param>
     private void SetPlaying(bool playing, bool fade = false)
     {
-        if (playing && (Current is null || !Load())) playing = false;
+        if (Current is null) playing = false;
         IsPlaying = playing;
-        if (playing) { _timer.Start(); _engine!.Play(fade); }
-        else { _timer.Stop(); _engine?.Pause(fade); }
-        // 멈추는 중에 다시 튼 것이면 장치를 그대로 쥐고 있어 새로 열었다는 알림이 오지 않을 수 있다
-        if (!playing || !_engine!.WantsExclusive) IsExclusive = false;
-        else if (_engine.IsExclusive) IsExclusive = true;
+        if (playing) _timer.Start();
+        else _timer.Stop();
+        if (_engine is not null) Drive(_engine, fade);
+        else
+        {
+            _fadeIn = fade;
+            if (playing && _opening is null) Load();
+        }
+        if (!playing) IsExclusive = false;
         StateChanged?.Invoke();
     }
 
-    private bool Load()
+    // 지금 상태대로 틀거나 멈춘다
+    private void Drive(AudioEngine engine, bool fade)
     {
-        if (_engine is not null) return true;
-        try
-        {
-            var engine = new AudioEngine(Current!.FilePath, _devices, Output, _leaving) { Volume = _volume };
-            engine.Ended += OnEnded;
-            engine.Failed += e => { Select(Index); Failed?.Invoke(e); };
-            engine.Shared += e => Shared?.Invoke(e);
-            engine.ExclusiveChanged += on => { if (engine == _engine) IsExclusive = on && IsPlaying; };
-            _engine = engine;
-            if (Current.IsMissing) { Current.IsMissing = false; Returned?.Invoke(); }
-            return true;
-        }
-        catch (Exception e) when (e is System.Runtime.InteropServices.COMException or IOException or UnauthorizedAccessException
+        if (IsPlaying) engine.Play(fade);
+        else engine.Pause(fade);
+        // 멈추는 중에 다시 튼 것이면 장치를 그대로 쥐고 있어 새로 열었다는 알림이 오지 않을 수 있다
+        if (!IsPlaying || !engine.WantsExclusive) IsExclusive = false;
+        else if (engine.IsExclusive) IsExclusive = true;
+    }
+
+    // 지금 곡을 뒤에서 열고, 다 열리면 지금 상태대로 튼다. 그사이 다른 곡으로 넘어갔으면 버린다
+    private async void Load()
+    {
+        var track = Current!;
+        _cancel = new();
+        var opening = _opening = AudioEngine.OpenAsync(track.FilePath, Output, _leaving, _cancel.Token);
+        AudioEngine engine;
+        try { engine = await opening; }
+        catch (Exception e) when (opening != _opening || e is System.Runtime.InteropServices.COMException or IOException or UnauthorizedAccessException
                                     or InvalidOperationException or ArgumentException or NotSupportedException)
         {
-            Exists(Current!);       // 켜자마자 없는 곡을 튼 것이면 확인이 끝나기 전에도 바로 옅어진다
+            if (opening != _opening) return;
+            _opening = null;
+            _start = TimeSpan.Zero;
+            Exists(track);          // 켜자마자 없는 곡을 튼 것이면 확인이 끝나기 전에도 바로 옅어진다
+            if (IsPlaying) SetPlaying(false);
+            PositionChanged?.Invoke();
             Failed?.Invoke(e);
-            return false;
+            return;
+        }
+        if (opening != _opening) return;
+        _opening = null;
+        _engine = engine;
+        engine.Volume = _volume;
+        engine.Ended += () => { if (engine == _engine) OnEnded(); };
+        engine.Failed += e => { if (engine == _engine) { Select(Index); Failed?.Invoke(e); } };
+        engine.Shared += e => { if (engine == _engine) Shared?.Invoke(e); };
+        engine.ExclusiveChanged += on => { if (engine == _engine) IsExclusive = on && IsPlaying; };
+        if (_start > TimeSpan.Zero) engine.Seek(_start);
+        Drive(engine, _fadeIn);
+        if (track.IsMissing) { track.IsMissing = false; Returned?.Invoke(); }
+    }
+
+    // 지금 곡을 여는 중이면 그만두고 true. 이미 열린 것은 버린다
+    private bool CancelOpening()
+    {
+        if (_opening is null) return false;
+        _cancel.Cancel();
+        var unused = DiscardAsync(_opening);
+        if (!Output.Exclusive) _leaving = Task.WhenAll(_leaving, unused);       // 독점 모드는 소리를 낼 때 장치를 열므로 기다릴 것이 없다
+        _opening = null;
+        return true;
+
+        static async Task DiscardAsync(Task<AudioEngine> opening)
+        {
+            try { await (await opening).Release(); }
+            catch (Exception) { }       // 그만뒀거나 열 수 없는 곡이었다. 이미 다른 곡으로 넘어갔으니 알리지 않는다
         }
     }
 
+    // 지금 곡의 소리를 버린다
     private void Unload()
     {
-        _engine?.Dispose();
+        CancelOpening();
+        if (_engine is not null) _leaving = Task.WhenAll(_leaving, _engine.Release());
         _engine = null;
+        _start = TimeSpan.Zero;
     }
 }

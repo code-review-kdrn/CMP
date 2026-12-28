@@ -12,7 +12,7 @@
 #ifndef AppGuid
   #define AppGuid "34714D73-94EF-4347-8BC8-F01D6026454C"
 #endif
-; 우클릭 메뉴가 부르는 COM 클래스. ExplorerMenu.cs의 ClassId와 같아야 한다
+; 탐색기의 열기와 우클릭 메뉴가 부르는 COM 클래스. ExplorerMenu.cs의 ClassId와 같아야 한다
 #ifndef MenuClass
   #define MenuClass "8DEFC524-D33C-46B7-A487-52C45321F43E"
 #endif
@@ -216,7 +216,7 @@ Root: HKCU; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueN
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "{#Id}"; Flags: uninsdeletevalue dontcreatekey
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"; ValueType: none; ValueName: "{#Id}"; Flags: uninsdeletevalue dontcreatekey
 
-; 우클릭 메뉴로 고른 파일을 한 번에 받는다. 명령줄로 받으면 100개가 넘을 때 메뉴가 사라진다
+; 열기와 우클릭 메뉴로 고른 파일을 한 번에 받는다. 명령줄로 받으면 100개가 넘을 때 메뉴가 사라지거나 한 곡만 열린다
 Root: HKCU; Subkey: "Software\Classes\CLSID\{{{#MenuClass}}"; ValueType: string; ValueData: "{#Name}"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\CLSID\{{{#MenuClass}}\LocalServer32"; ValueType: string; ValueData: """{app}\{#Exe}"""
 
@@ -225,9 +225,10 @@ Root: HKCU; Subkey: "Software\Classes\CLSID\{{{#MenuClass}}\LocalServer32"; Valu
   #expr Exts = Copy(Exts, Pos(";", Exts) + 1)
 Root: HKCU; Subkey: "Software\Classes\{#Id}.{#Ext}"; ValueType: string; ValueData: "{cm:FileType,{#Uppercase(Ext)}}"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\{#Id}.{#Ext}\DefaultIcon"; ValueType: string; ValueData: "{app}\Assets\Icons\{#Ext}.ico"
-; Player: 여러 곡을 골라도 열린다 (윈도우 제한으로 100개까지)
+; Player: 여러 곡을 골라도 열린다. DelegateExecute가 명령줄보다 먼저 쓰이고, 명령줄은 윈도우가 연결된 앱의 이름과 아이콘을 찾는 데 쓴다
 Root: HKCU; Subkey: "Software\Classes\{#Id}.{#Ext}\shell\open"; ValueType: string; ValueName: "MultiSelectModel"; ValueData: "Player"
 Root: HKCU; Subkey: "Software\Classes\{#Id}.{#Ext}\shell\open\command"; ValueType: string; ValueData: """{app}\{#Exe}"" ""%1"""
+Root: HKCU; Subkey: "Software\Classes\{#Id}.{#Ext}\shell\open\command"; ValueType: string; ValueName: "DelegateExecute"; ValueData: "{{{#MenuClass}}"
 Root: HKCU; Subkey: "Software\Classes\.{#Ext}\OpenWithProgids"; ValueType: string; ValueName: "{#Id}.{#Ext}"; ValueData: ""; Flags: uninsdeletevalue
 Root: HKCU; Subkey: "Software\{#Id}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".{#Ext}"; ValueData: "{#Id}.{#Ext}"
 ; 우클릭 메뉴. 기본 앱이 다른 플레이어여도 보인다. NeverDefault: 두 번 눌렀을 때의 동작은 건드리지 않는다

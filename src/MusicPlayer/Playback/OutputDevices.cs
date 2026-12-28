@@ -24,18 +24,19 @@ public sealed class OutputDevices : IMMNotificationClient, IDisposable
 
     /// <summary>쓸 출력 장치. 없으면 COMException.</summary>
     /// <param name="id">고른 장치. null이거나 지금 연결되어 있지 않으면 Windows의 기본 장치를 돌려준다.</param>
-    public MMDevice Find(string? id)
+    public static MMDevice Find(string? id)
     {
+        using var devices = new MMDeviceEnumerator();       // 만든 스레드에서만 쓸 수 있는데, 곡을 여는 것은 뒤에서 한다
         if (id is not null)
         {
             try
             {
-                var device = _devices.GetDevice(id);
+                var device = devices.GetDevice(id);
                 if (device.State == DeviceState.Active) return device;
             }
             catch (Exception e) when (e is COMException or ArgumentException) { }       // 이 PC에 없던 장치
         }
-        return _devices.GetDefaultAudioEndpoint(DataFlow.Render, Role.Console);
+        return devices.GetDefaultAudioEndpoint(DataFlow.Render, Role.Console);
     }
 
     /// <summary>지금 연결된 출력 장치.</summary>

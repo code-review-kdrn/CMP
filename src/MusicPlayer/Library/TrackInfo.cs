@@ -11,7 +11,7 @@ public sealed record TrackInfo(string Format, string Quality, string Bitrate, st
     {
         try
         {
-            using var file = TagLib.File.Create(path);
+            using var file = TagFile.Open(path);
             var sound = file.Properties;
             string extension = Path.GetExtension(path).TrimStart('.').ToUpperInvariant();
             // 여러 가지 소리를 담을 수 있는 확장자는 무엇이 들었는지도 적는다
@@ -27,7 +27,7 @@ public sealed record TrackInfo(string Format, string Quality, string Bitrate, st
             var quality = new List<string> { lossless ? Strings.Lossless : Strings.Lossy };
             if (rate is not null) quality.Add(rate);
             if (lossless && sound.BitsPerSample > 0) quality.Add(Strings.Bits(sound.BitsPerSample));
-            if (sound.AudioChannels > 0) quality.Add(sound.AudioChannels switch { 1 => Strings.Mono, 2 => Strings.Stereo, int n => Strings.Channels(n) });
+            if (sound.AudioChannels > 0) quality.Add(Channels(sound.AudioChannels));
 
             long size = new FileInfo(path).Length;
             // TagLib이 아래 형식에서는 0이나 틀린 값을 주므로 앨범아트를 뺀 크기와 길이로 구한다
@@ -42,9 +42,32 @@ public sealed record TrackInfo(string Format, string Quality, string Bitrate, st
                 codec is null ? extension : $"{extension} ({codec})",
                 string.Join(" · ", quality),
                 speed ?? Strings.Unknown,
-                $"{size / 1048576.0:0.0} MB",
+                Megabytes(size),
                 string.Join(" · ", new[] { codec ?? extension, detail, rate }.Where(part => part is not null)));
+        }
+        catch (Exception) { return ReadSound(path); }
+    }
+
+    // 태그를 읽을 수 없는 파일. 재생할 수 있으면 소리에서 알 수 있는 것만 적는다. 확장자와 내용이 다를 수 있어 무손실인지는 적지 않는다
+    private static TrackInfo? ReadSound(string path)
+    {
+        try
+        {
+            using var sound = SoundFile.Open(path);
+            string extension = Path.GetExtension(path).TrimStart('.').ToUpperInvariant(), rate = $"{sound.WaveFormat.SampleRate / 1000.0:0.###} kHz";
+            long size = new FileInfo(path).Length;
+            string? speed = sound.TotalTime > TimeSpan.Zero ? $"{size * 8 / 1000.0 / sound.TotalTime.TotalSeconds:0} kbps" : null;
+            return new(
+                extension,
+                $"{rate} · {Channels(sound.WaveFormat.Channels)}",
+                speed ?? Strings.Unknown,
+                Megabytes(size),
+                string.Join(" · ", new[] { extension, speed, rate }.Where(part => part is not null)));
         }
         catch (Exception) { return null; }
     }
+
+    private static string Channels(int count) => count switch { 1 => Strings.Mono, 2 => Strings.Stereo, _ => Strings.Channels(count) };
+
+    private static string Megabytes(long size) => $"{size / 1048576.0:0.0} MB";
 }

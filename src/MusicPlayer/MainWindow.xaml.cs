@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -128,8 +129,9 @@ public sealed partial class MainWindow : Window
             mediaKeys.Close();
             player.Close();
             AppSettings.FinishCopy(1000);
-            // 여기서 바로 끝낸다. 뒤에서 하던 일(새 버전 확인, 파일 확인 등)이 이 뒤에 끝나면 이미 없어진 화면을 고치려다 오류가 난다
-            Environment.Exit(0);
+            // 여기서 바로 끝낸다. 뒤에서 하던 일(새 버전 확인, 파일 확인 등)이 이 뒤에 끝나면 이미 없어진 화면을 고치려다 오류가 난다.
+            // Environment.Exit는 쓰지 않는다. DLL까지 정리하고 끝나는데, 창을 닫는 중에는 WinUI의 메시지 큐가 아직 살아 있어 Windows 10에서 매번 오류가 난다
+            TerminateProcess(-1, 0);        // -1은 지금 프로세스
         };
 
         var opened = OpenFirstAsync();
@@ -149,6 +151,11 @@ public sealed partial class MainWindow : Window
     {
         GlassWindow.SetUp(this, Root, DragArea);
         GlassWindow.WatchMoving(this, moving => Glass.Moving = NowPlaying.Paused = moving);
+        if (FileDrop.Needed)
+        {
+            Root.AllowDrop = false;
+            FileDrop.Accept(this, DragElevated, AddDropped);
+        }
 
         double scale = GlassWindow.Scale(this);
         var area = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
@@ -382,7 +389,7 @@ public sealed partial class MainWindow : Window
     {
         if (!e.DataView.Contains(StandardDataFormats.StorageItems)) return;
         e.AcceptedOperation = DataPackageOperation.Copy;
-        e.DragUIOverride.Caption = Playlist.DragFiles(e);
+        e.DragUIOverride.Caption = Playlist.DragFiles(e.GetPosition);
     }
 
     private void Root_DragLeave(object sender, DragEventArgs e) => Playlist.EndFileDrag();
@@ -400,6 +407,57 @@ public sealed partial class MainWindow : Window
         {
             ShowNotice(Strings.CannotAdd(Reasons.Of(ex)));
         }
+    }
+
+    // 관리자 권한으로 켰을 때는 Root_DragOver, Root_DragLeave, Root_Drop 대신 아래 둘로 온다. 자리는 창 안의 화면 픽셀이다.
+    // Windows가 보여주던 아이콘과 설명도 나오지 않으므로 직접 그린다
+    private void DragElevated(Windows.Foundation.Point? pixel)
+    {
+        if (pixel is not { } at)
+        {
+            Playlist.EndFileDrag();
+            DropLabel.Visibility = Visibility.Collapsed;
+            return;
+        }
+        DropLabelText.Text = Playlist.DragFiles(to => FromPixel(at, to));
+        DropLabel.Visibility = Visibility.Visible;
+        DropLabel.UpdateLayout();
+        // 마우스 바로 위에, 창 밖으로 잘리지 않게 놓는다
+        var mouse = FromPixel(at, Root);
+        double x = Math.Clamp(mouse.X - DropLabel.ActualWidth / 2, 0, Math.Max(0, Root.ActualWidth - DropLabel.ActualWidth));
+        DropLabel.Translation = new((float)x, (float)Math.Max(0, mouse.Y - DropLabel.ActualHeight - 2), 0);
+    }
+
+    private async void AddDropped(string[] files, Windows.Foundation.Point at)
+    {
+        Track? before;
+        if (DropLabel.Visibility == Visibility.Visible)
+        {
+            DragElevated(at);       // 마지막으로 본 뒤에 조금 더 움직였을 수 있다
+            before = Playlist.EndFileDrag();
+            DragElevated(null);
+        }
+        else before = TrackAfter(at);       // 표시가 나오기도 전에 놓았다
+        try { await AddAsync(files, before); }
+        catch (Exception ex) { ShowNotice(Strings.CannotAdd(Reasons.Of(ex))); }
+    }
+
+    private Windows.Foundation.Point FromPixel(Windows.Foundation.Point pixel, UIElement to)
+    {
+        double scale = Root.XamlRoot.RasterizationScale;
+        return Root.TransformToVisual(to).TransformPoint(new(pixel.X / scale, pixel.Y / scale));
+    }
+
+    // 놓은 자리의 다음 곡. 맨 끝이면 null
+    private Track? TrackAfter(Windows.Foundation.Point pixel)
+    {
+        if (_compact || Playlist.Visibility != Visibility.Visible) return null;
+        if (Playlist.Find<ListView>() is not { Items.Count: > 0 } list || list.Find<ScrollViewer>() is not { } scroller) return null;
+        if (PlaylistDrop.GapAt(list, scroller, FromPixel(pixel, list)) is not { } gap) return null;
+        if (gap < list.Items.Count) return (Track)list.Items[gap];
+        // 찾은 곡만 보이는 동안에는 마지막으로 보이는 곡의 바로 뒤에 넣는다
+        int after = _player.Tracks.IndexOf((Track)list.Items[^1]) + 1;
+        return after < _player.Tracks.Count ? _player.Tracks[after] : null;
     }
 
     // 파일 선택 창을 최근에 재생한 곡이 있는 폴더에서 연다. 그런 곳이 없으면 음악 폴더에서 연다
@@ -425,8 +483,8 @@ public sealed partial class MainWindow : Window
     private async Task AddAsync(IEnumerable<string> paths, Track? before = null)
     {
         ShowNotice(Strings.Adding);
-        int added = await _library.AddAsync(paths, false, before);
-        ShowNotice(added > 0 ? Strings.Added(added) : Strings.NothingAdded);
+        var (added, known) = await _library.AddAsync(paths, false, before);
+        ShowNotice(added > 0 ? (known > 0 ? Strings.AddedExceptKnown(added) : Strings.Added(added)) : known > 0 ? Strings.AlreadyInPlaylist : Strings.NothingAdded);
     }
 
     // 파일을 열어 켜진 것이면, 소리가 빨리 나게 지난 목록을 불러오거나 화면이 나오기를 기다리지 않고 먼저 재생한다.
@@ -512,4 +570,6 @@ public sealed partial class MainWindow : Window
             Slider => pressed.Key is VirtualKey.Left or VirtualKey.Right or VirtualKey.Up or VirtualKey.Down,
             _ => false,
         };
+
+    [DllImport("kernel32.dll")] private static extern bool TerminateProcess(nint process, uint exitCode);
 }

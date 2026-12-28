@@ -78,7 +78,7 @@ Everything is included, so you can install it without an internet connection or 
 **Playlist**
 - Drag the divider to resize the list. Make it narrow enough and it switches to a compact view.
 - When the song changes, the list centers on it. It stays put while your mouse is over the list.
-- Use the buttons above the playlist to choose files to add, or to sort the songs again by artist, title, or album. Sorting by album groups albums by artist and keeps each album in track order.
+- Use the buttons above the playlist to choose files to add, or to sort the songs again by artist, title, album, or file name. Sorting by album groups albums by artist and keeps each album in track order.
 - If a song's file has gone missing, CMP asks whether to remove it from the playlist.
 
 **Opening from File Explorer**

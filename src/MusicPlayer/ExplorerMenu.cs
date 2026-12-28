@@ -10,7 +10,7 @@ using Windows.Win32.UI.Shell;
 namespace MusicPlayer;
 
 /// <summary>
-/// 탐색기 우클릭 메뉴의 'CMP에서 재생'으로 고른 파일을 받는다. 파일을 명령줄로 받으면 100개가 넘을 때 윈도우가 메뉴를 감추므로,
+/// 탐색기의 '열기'와 우클릭 메뉴의 'CMP에서 재생'으로 고른 파일을 받는다. 파일을 명령줄로 받으면 100개가 넘을 때 윈도우가 메뉴를 감추거나 한 곡만 넘기므로,
 /// 탐색기가 COM으로 이 프로그램을 실행해 고른 목록을 한 번에 넘기게 한다. 등록은 설치 파일(tools/setup.iss)이 한다.
 /// </summary>
 internal static class ExplorerMenu

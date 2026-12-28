@@ -64,6 +64,14 @@
 
         <views:MissingView x:Name="Missing" Grid.RowSpan="2" />
 
+        <!-- 관리자 권한으로 켰을 때, 끌어온 파일을 따라다니며 놓으면 어떻게 되는지 보여준다 (DragElevated) -->
+        <StackPanel x:Name="DropLabel" Grid.RowSpan="2" Spacing="4" HorizontalAlignment="Left" VerticalAlignment="Top" IsHitTestVisible="False" Visibility="Collapsed">
+            <Image Source="ms-appx:///Assets/Icons/app.ico" Width="48" Height="48" />
+            <Border Padding="12,6" CornerRadius="14" HorizontalAlignment="Center" Background="#E8202838" BorderBrush="#40FFFFFF" BorderThickness="1">
+                <TextBlock x:Name="DropLabelText" FontFamily="{StaticResource ContentControlThemeFontFamily}" FontSize="13" Foreground="{StaticResource TextStrong}" />
+            </Border>
+        </StackPanel>
+
         <!-- 잠깐 나타났다 사라지는 알림 -->
         <controls:TopPopup x:Name="Notice" Grid.RowSpan="2" Margin="8" Padding="16,9" IsHitTestVisible="False">
             <TextBlock x:Name="NoticeText" Style="{StaticResource PopupTitle}" AutomationProperties.LiveSetting="Polite" />

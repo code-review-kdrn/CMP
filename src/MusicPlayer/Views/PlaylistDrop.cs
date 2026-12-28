@@ -46,7 +46,8 @@ internal sealed class PlaylistDrop
     public int Gap { get; private set; }
 
     /// <summary>창 안에서 파일을 끌고 있다.</summary>
-    public void Over(DragEventArgs e)
+    /// <param name="at">받은 요소를 기준으로 한 마우스 위치</param>
+    public void Over(Func<UIElement, Point> at)
     {
         if (!Active)
         {
@@ -54,7 +55,7 @@ internal sealed class PlaylistDrop
             Resize(ZoneSpace);
             _scrollTimer.Start();
         }
-        _at = e.GetPosition(_list);
+        _at = at(_list);        // 자리를 낸 다음에 셈해야 한다
         Update();
     }
 
@@ -68,11 +69,25 @@ internal sealed class PlaylistDrop
         Resize(0);
     }
 
-    private void Update()
+    /// <summary>끄는 동안 자리를 보여주지 못하고 바로 놓았을 때(<see cref="Windowing.FileDrop"/>), 놓은 자리가 보이는 목록에서 몇 번째 줄 앞인지. 목록 밖이라 맨 아래에 넣을 것이면 null.</summary>
+    /// <param name="at">list 기준 위치</param>
+    public static int? GapAt(ListView list, ScrollViewer scroller, Point at) => SpotAt(list, at) switch
+    {
+        DropSpot.Top => 0,
+        DropSpot.Bottom => null,
+        _ => new PlaylistRows(list, scroller).GapAt(at.Y),
+    };
+
+    private static DropSpot SpotAt(ListView list, Point at)
     {
         // 재생 화면 쪽에 놓으면 맨 아래에 들어간다
-        bool aside = _at.X < -_list.Margin.Left || _list.Items.Count == 0;
-        At = !aside && _at.Y < 0 ? DropSpot.Top : aside || _at.Y > _list.ActualHeight ? DropSpot.Bottom : DropSpot.Gap;
+        bool aside = at.X < -list.Margin.Left || list.Items.Count == 0;
+        return !aside && at.Y < 0 ? DropSpot.Top : aside || at.Y > list.ActualHeight ? DropSpot.Bottom : DropSpot.Gap;
+    }
+
+    private void Update()
+    {
+        At = SpotAt(_list, _at);
         _top.On.Visibility = At == DropSpot.Top ? Visibility.Visible : Visibility.Collapsed;
         _bottom.On.Visibility = At == DropSpot.Bottom ? Visibility.Visible : Visibility.Collapsed;
         if (At != DropSpot.Gap) { _line.Visibility = Visibility.Collapsed; return; }

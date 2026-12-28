@@ -22,7 +22,6 @@ public sealed class AudioEngine : ISampleProvider, IDisposable
     private readonly object _lock = new();
     private readonly WaveStream _reader;
     private readonly ISampleProvider _source;
-    private readonly OutputDevices _devices;
     private readonly Task _after;
     private readonly TaskCompletionSource _gone = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private OutputChoice _choice;
@@ -47,6 +46,7 @@ public sealed class AudioEngine : ISampleProvider, IDisposable
     private readonly object _fadeLock = new();      // _output을 멈추고 트는 것과 없애는 것도 이 잠금 안에서 한다
     private double _level = 1, _levelWanted = 1;
     private bool _fading, _leaving, _quick, _disposed;
+    private bool _released;         // 더는 쓰지 않는다. 뒤에서 정리하는 동안 늦게 온 알림을 버린다
 
     /// <summary>곡이 끝까지 재생됨 (만든 스레드에서 발생).</summary>
     public event Action? Ended;
@@ -65,16 +65,32 @@ public sealed class AudioEngine : ISampleProvider, IDisposable
     /// <summary>지금 독점 모드로 장치를 쥐고 있는지.</summary>
     public bool IsExclusive => _output is ExclusiveOutput { Sounding: true };
 
+    /// <summary>파일과 장치를 뒤에서 연다. 수십 ms가 걸려, 화면 스레드에서 열면 곡이 바뀔 때마다 화면이 멈칫한다.</summary>
     /// <param name="after">앞서 재생하던 곡이 소리를 다 줄이고 사라지는 때. 독점 모드에서는 그 뒤에 소리를 낸다.</param>
-    public AudioEngine(string path, OutputDevices devices, OutputChoice choice, Task after)
+    /// <param name="cancel">그사이 다른 곡으로 넘어갔으면 장치를 열지 않고 그만둔다.</param>
+    public static Task<AudioEngine> OpenAsync(string path, OutputChoice choice, Task after, CancellationToken cancel)
     {
-        (_devices, _choice, _after) = (devices, choice, after);
+        var creator = SynchronizationContext.Current;
+        return Task.Run(() =>
+        {
+            // 출력은 만들어질 때의 스레드로 알림을 보낸다. 부른 스레드에서 만든 것처럼 해 둔다
+            var before = SynchronizationContext.Current;
+            SynchronizationContext.SetSynchronizationContext(creator);
+            try { return new AudioEngine(path, choice, after, cancel); }
+            finally { SynchronizationContext.SetSynchronizationContext(before); }
+        }, cancel);
+    }
+
+    private AudioEngine(string path, OutputChoice choice, Task after, CancellationToken cancel)
+    {
+        (_choice, _after) = (choice, after);
         _reader = OggStream.IsOgg(path) ? OggStream.Open(path) : new MediaFoundationReader(path, new() { RequestFloatOutput = true });
         try
         {
             _source = _reader.ToSampleProvider();
             _analyzer = new SpectrumAnalyzer(WaveFormat.SampleRate);
-            _output = Open(devices.Find(choice.Device));
+            cancel.ThrowIfCancellationRequested();
+            _output = Open(OutputDevices.Find(choice.Device));
         }
         catch
         {
@@ -129,7 +145,7 @@ public sealed class AudioEngine : ISampleProvider, IDisposable
         IOutput output;
         try
         {
-            var device = _devices.Find(_choice.Device);
+            var device = OutputDevices.Find(_choice.Device);
             if (!reopen && device.ID == _deviceId) return null;
             if (device.ID != _deviceId) _refused = false;
             // 독점 모드로 쥐고 있으면 같은 장치를 다시 열 수 없다. 놓은 뒤에도 들려준 위치는 남아 있다
@@ -361,10 +377,20 @@ public sealed class AudioEngine : ISampleProvider, IDisposable
 
     private void OnRefused(ExclusiveOutput sender, Exception error)
     {
-        if (sender != _output || _disposed || _leaving) return;
+        if (sender != _output || _released || _leaving) return;
         _refused = true;
         if (Move(true) is { } moving) Failed?.Invoke(moving);
         else Shared?.Invoke(error);
+    }
+
+    /// <summary>소리를 바로 끊고 뒤에서 정리한다. 장치가 멎기를 기다리느라 화면이 멈칫하지 않는다. 부른 뒤에는 쓰지 않는다.</summary>
+    /// <returns>다 정리하고 장치를 놓는 때</returns>
+    public Task Release()
+    {
+        _released = true;
+        _output.Stopped -= OnStopped;
+        _ = Task.Run(Dispose);
+        return _gone.Task;
     }
 
     public void Dispose()
@@ -374,9 +400,12 @@ public sealed class AudioEngine : ISampleProvider, IDisposable
         {
             if (_disposed) return;
             _disposed = true;
-            _output.Dispose();
-            _reader.Dispose();
+            try { _output.Dispose(); }
+            finally
+            {
+                _reader.Dispose();
+                _gone.SetResult();      // 정리하다 오류가 나도 다음 곡이 기다리다 멎지 않게 한다
+            }
         }
-        _gone.SetResult();
     }
 }

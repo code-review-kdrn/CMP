@@ -83,6 +83,7 @@ public sealed partial class PlaylistView : UserControl
         _library = library;
         _settings = settings;
         Thumbnails.Shown = settings.ShowListArt;
+        Thumbnails.Rows = RowsToLoad;
         settings.PropertyChanged += (_, e) =>
         {
             switch (e.PropertyName)
@@ -107,7 +108,7 @@ public sealed partial class PlaylistView : UserControl
         };
         player.TracksAdded += at => BringToCenter(player.Tracks[at], false);     // 보고 있는 자리에 넣었으면 목록이 움직이지 않게
         library.Restored += () => { if (player.Current is { } track) { _jump = true; BringToCenter(track); } };     // 먼저 연 곡의 앞뒤로 지난 목록이 채워졌다
-        RegisterPropertyChangedCallback(VisibilityProperty, (_, _) => DispatcherQueue.TryEnqueue(ScrollToWanted));
+        RegisterPropertyChangedCallback(VisibilityProperty, (_, _) => { DispatcherQueue.TryEnqueue(ScrollToWanted); Thumbnails.LoadSoon(); });
         player.Tracks.CollectionChanged += (_, _) => { ShowHints(); ShowCount(); RefreshFoundSoon(); };
         ShowHints();
         ShowCount();
@@ -383,6 +384,17 @@ public sealed partial class PlaylistView : UserControl
         if (middle is not null) _scroll!.Center(middle, false);
     }
 
+    // 앨범아트를 읽을 차례. 보이는 줄부터, 그다음 화면 바로 밖에 미리 만들어 둔 줄
+    private IEnumerable<Track> RowsToLoad()
+    {
+        if (TrackList.ItemsPanelRoot is not ItemsStackPanel { FirstVisibleIndex: >= 0 } rows) return [];
+        var (first, last) = (rows.FirstVisibleIndex, rows.LastVisibleIndex);
+        return Enumerable.Range(first, last - first + 1)
+            .Concat(Enumerable.Range(last + 1, Math.Max(0, rows.LastCacheIndex - last)))
+            .Concat(Enumerable.Range(rows.FirstCacheIndex, Math.Max(0, first - rows.FirstCacheIndex)))
+            .Where(i => i >= 0 && i < TrackList.Items.Count).Select(i => (Track)TrackList.Items[i]);
+    }
+
     // 배율이 다른 모니터로 옮기면 앨범아트를 그 배율에 맞는 크기로 다시 읽는다
     private void FitArt()
     {
@@ -427,6 +439,7 @@ public sealed partial class PlaylistView : UserControl
     // 목록이 처음 화면에 나타나야 그 안의 스크롤 영역이 생긴다
     private void TrackList_SizeChanged(object sender, SizeChangedEventArgs e)
     {
+        Thumbnails.LoadSoon();
         if (e.PreviousSize.Height == 0) DispatcherQueue.TryEnqueue(ScrollToWanted);
         if (_drag is not null || TrackList.Find<ScrollViewer>() is not { } scroller || scroller.Find<ScrollContentPresenter>() is not { } content) return;
         _scroll = new PlaylistScroll(TrackList, scroller);
@@ -464,7 +477,8 @@ public sealed partial class PlaylistView : UserControl
     }
 
     /// <summary>창 안에서 파일을 끄는 동안 놓을 자리를 보여준다. 놓으면 어떻게 되는지를 돌려준다.</summary>
-    public string DragFiles(DragEventArgs e)
+    /// <param name="at">받은 요소를 기준으로 한 마우스 위치</param>
+    public string DragFiles(Func<UIElement, Windows.Foundation.Point> at)
     {
         if (Visibility != Visibility.Visible || _drop is null || _player.Tracks.Count == 0) return Strings.AddToPlaylist;
         if (!_drop.Active)
@@ -472,7 +486,7 @@ public sealed partial class PlaylistView : UserControl
             HideInfo();
             _scroll?.Stop();
         }
-        _drop.Over(e);
+        _drop.Over(at);
         return _drop.At switch { DropSpot.Top => Strings.InsertTop, DropSpot.Bottom => Strings.InsertBottom, _ => Strings.InsertHere };
     }
 

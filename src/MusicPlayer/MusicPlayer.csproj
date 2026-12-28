@@ -5,7 +5,7 @@
     <TargetPlatformMinVersion>10.0.22000.0</TargetPlatformMinVersion>
     <RootNamespace>MusicPlayer</RootNamespace>
     <!-- tools/build-setup.ps1이 설치 파일을 만들 때마다 끝자리를 하나 올린다(1.0.99 다음은 1.1.0). 설치 파일 이름과 설정 창의 버전도 여기서 나온다 -->
-    <Version>1.0.62</Version>
+    <Version>1.0.63</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <!-- 탐색기의 연결 프로그램 목록에 보이는 이름 -->
     <AssemblyTitle>CMP</AssemblyTitle>
@@ -28,6 +28,10 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <SatelliteResourceLanguages>ko;en-US;ja</SatelliteResourceLanguages>
   </PropertyGroup>
+  <!-- 앨범아트처럼 잠깐 쓰고 버리는 큰 메모리도 작은 메모리와 함께 정리하게 한다. 기본값(85,000)이면 쓸 때마다 화면 요소까지 모두 훑느라 화면이 끊긴다 -->
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.GC.LOHThreshold" Value="3000000" />
+  </ItemGroup>
   <!-- 배포용: .NET이 없는 PC에서도 실행되게 함께 담고, 미리 컴파일해 빨리 켜지게 한다 -->
   <PropertyGroup Condition="'$(Configuration)' == 'Release'">
     <SelfContained>true</SelfContained>

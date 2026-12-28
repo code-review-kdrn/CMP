@@ -19,6 +19,9 @@ public static class Strings
     public static string ToMiniWindow => In("납작한 창으로", "Mini window", "ミニウィンドウへ");
     public static string Adding => In("추가하는 중…", "Adding…", "追加中…");
     public static string Added(int count) => In($"{count}곡을 추가했습니다", $"Added {Songs(count)}", $"{count}曲を追加しました");
+    public static string AddedExceptKnown(int count) => In($"{count}곡을 추가했습니다. 이미 재생목록에 있는 곡은 추가되지 않았습니다",
+        $"Added {Songs(count)}. Songs already in the playlist were not added", $"{count}曲を追加しました。すでに再生リストにある曲は追加されませんでした");
+    public static string AlreadyInPlaylist => In("이미 재생목록에 있는 곡입니다", "Already in the playlist", "すでに再生リストにある曲です");
     public static string Working => In("백그라운드 작업 중", "Working in the background", "バックグラウンドで処理中");
     public static string Add => In("추가", "Add", "追加");
     public static string NothingAdded => In("새로 추가할 음악 파일이 없습니다", "No new music files to add", "新しく追加できる音楽ファイルがありません");
@@ -183,6 +186,7 @@ public static class Strings
     public static string ArtistName => In("아티스트", "Artist", "アーティスト名");
     public static string SongTitle => In("곡명", "Title", "曲名");
     public static string AlbumName => In("앨범", "Album", "アルバム名");
+    public static string FileName => In("파일명", "File name", "ファイル名");
     public static string SortDirection => In("정렬 방향", "Sort order", "並べ替えの方向");
     public static string Ascending => In("오름차순", "Ascending", "昇順");
     public static string Descending => In("내림차순", "Descending", "降順");

@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.IO.Pipes;
 using System.Runtime.InteropServices;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Text.Json;
 
 namespace MusicPlayer;
@@ -67,13 +69,35 @@ public static class SingleInstance
     {
         try
         {
-            using var pipe = new NamedPipeClientStream(".", PipeName, PipeDirection.Out, PipeOptions.CurrentUserOnly);
+            // Identification: 받는 쪽이 이 실행의 권한을 빌려 쓰지 못하게 한다
+            using var pipe = new NamedPipeClientStream(".", PipeName, PipeDirection.Out, PipeOptions.None, TokenImpersonationLevel.Identification);
             pipe.Connect(300);
+            if (!Me.Equals(pipe.GetAccessControl().GetOwner(typeof(SecurityIdentifier)))) return false;     // 다른 사용자가 같은 이름으로 만든 것
             AllowSetForegroundWindow(-1);       // 방금 클릭으로 실행된 쪽만 다른 창을 앞으로 보낼 권한을 줄 수 있다
             JsonSerializer.Serialize(pipe, files);
             return true;
         }
         catch (Exception e) when (e is IOException or TimeoutException or UnauthorizedAccessException) { return false; }
+    }
+
+    private static SecurityIdentifier Me
+    {
+        get
+        {
+            using var identity = WindowsIdentity.GetCurrent();
+            return identity.User!;
+        }
+    }
+
+    // 같은 사용자면 관리자 권한으로 켰든 아니든 서로 파일을 넘길 수 있고, 다른 사용자에게는 닫혀 있다.
+    // PipeOptions.CurrentUserOnly는 관리자 권한으로 켜면 사용자가 아니라 Administrators 그룹에만 열어, 일반 권한으로 연 파일을 받지 못한다
+    private static PipeSecurity OnlyMe()
+    {
+        var security = new PipeSecurity();
+        security.SetAccessRuleProtection(true, false);
+        security.SetOwner(Me);
+        security.AddAccessRule(new PipeAccessRule(Me, PipeAccessRights.FullControl, AccessControlType.Allow));
+        return security;
     }
 
     private static async Task ReceiveAsync()
@@ -82,8 +106,8 @@ public static class SingleInstance
         {
             try
             {
-                using var pipe = new NamedPipeServerStream(PipeName, PipeDirection.In, 1, PipeTransmissionMode.Byte,
-                    PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+                using var pipe = NamedPipeServerStreamAcl.Create(PipeName, PipeDirection.In, 1, PipeTransmissionMode.Byte,
+                    PipeOptions.Asynchronous, 0, 0, OnlyMe());
                 await pipe.WaitForConnectionAsync();
                 var files = await JsonSerializer.DeserializeAsync<string[]>(pipe) ?? [];
                 Volatile.Write(ref s_received, Stopwatch.GetTimestamp());

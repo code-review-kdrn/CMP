@@ -27,15 +27,7 @@
                 <!-- 지금 곡 표시. 고른 줄에 깔리는 상자의 왼쪽 바깥에 온다 -->
                 <Rectangle Width="3" Height="36" Margin="-18,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" RadiusX="1.5" RadiusY="1.5"
                            Fill="{StaticResource AccentBrush}" Visibility="{x:Bind IsCurrent, Mode=OneWay}" />
-                <!-- 옅은 줄에서는 그림 뒤가 비치므로, 그림이 있으면 감춘다 -->
-                <Border Width="60" Height="60" CornerRadius="8" Background="#28FFFFFF" Visibility="{x:Bind HasNoThumbnail, Mode=OneWay}">
-                    <FontIcon Glyph="&#xE8D6;" FontSize="22" Opacity="0.5" />
-                </Border>
-                <Border Width="60" Height="60" CornerRadius="8">
-                    <Border.Background>
-                        <ImageBrush ImageSource="{x:Bind Thumbnail, Mode=OneWay}" Stretch="UniformToFill" />
-                    </Border.Background>
-                </Border>
+                <views:RowArt Width="60" Height="60" Thumbnail="{x:Bind Thumbnail, Mode=OneWay}" />
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                     <Grid>
                         <Grid.ColumnDefinitions>
@@ -146,6 +138,12 @@
             <ListView x:Name="TrackList" ItemTemplate="{StaticResource FullRow}" Margin="12,0,0,0" SelectionMode="Extended" SizeChanged="TrackList_SizeChanged"
                       PointerPressed="TrackList_PointerPressed" Tapped="TrackList_Tapped" DoubleTapped="TrackList_DoubleTapped"
                       PreviewKeyDown="TrackList_PreviewKeyDown" ContextRequested="TrackList_ContextRequested" AutomationProperties.Name="{x:Bind text:Strings.PlaylistSongs}">
+                <ListView.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <!-- 화면 밖에 미리 만들어 둘 줄을 위아래로 화면 절반씩만 둔다. 기본값(4)이면 곡이 바뀔 때마다 보이지 않는 줄까지 수십 개를 새로 만든다 -->
+                        <ItemsStackPanel CacheLength="1" />
+                    </ItemsPanelTemplate>
+                </ListView.ItemsPanel>
                 <ListView.ItemContainerStyle>
                     <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
                         <Setter Property="HorizontalContentAlignment" Value="Stretch" />

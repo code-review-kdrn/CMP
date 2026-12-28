@@ -4,6 +4,7 @@ using MusicPlayer.Library;
 using MusicPlayer.Localization;
 using MusicPlayer.Playback;
 using MusicPlayer.Settings;
+using MusicPlayer.Windowing;
 
 namespace MusicPlayer;
 
@@ -16,6 +17,7 @@ public partial class App : Application
     // 앱 전체가 함께 쓰는 것들을 여기서 만들어 창에 넘긴다
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
+        QuietContext.Install();
         var settings = Program.Settings.GetAwaiter().GetResult();
         Languages.Use(settings.Language);
         settings.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(AppSettings.Language)) Languages.Use(settings.Language); };

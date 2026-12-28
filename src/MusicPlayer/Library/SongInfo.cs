@@ -13,24 +13,48 @@ namespace MusicPlayer.Library;
 public sealed record SongInfo(string Path, string Title, string? Artist, TimeSpan Duration, long Size, DateTime Modified,
     string? Album = null, string? AlbumArtist = null, uint Disc = 0, uint? Number = null)
 {
-    /// <summary>태그를 읽는다. 읽을 수 없는 파일은 null.</summary>
-    public static SongInfo? Read(string path)
+    /// <summary>
+    /// 태그를 읽는다. 태그를 읽을 수 없어도 재생할 수 있는 파일이면 파일 이름과 길이만 담는다.
+    /// 재생할 수 없는 파일이거나, 다른 프로그램이 쓰고 있어 지금은 읽을 수 없으면 null.
+    /// </summary>
+    public static SongInfo? Read(string path) => Read(path, out _);
+
+    /// <summary>목록에 새로 넣을 곡을 읽는다. 다른 프로그램이 쓰고 있는 파일도 일단 넣고, 다 쓴 다음 새로 읽게 한다 (<see cref="IsStale"/>).</summary>
+    public static SongInfo? ReadNew(string path) =>
+        Read(path, out bool busy) ?? (busy ? Unread(path) with { Duration = SoundFile.Length(path) ?? TimeSpan.Zero } : null);
+
+    /// <param name="busy">다른 프로그램이 파일을 쓰고 있어 읽지 못했는지</param>
+    private static SongInfo? Read(string path, out bool busy)
     {
+        busy = false;
         try
         {
             var now = new FileInfo(path);
-            using var file = TagLib.File.Create(path);
+            using var file = TagFile.Open(path);
             var tag = file.Tag;
             return new(
                 path,
                 string.IsNullOrWhiteSpace(tag.Title) ? System.IO.Path.GetFileNameWithoutExtension(path) : TagText.Repair(tag.Title).Trim(),
                 Text(tag.JoinedPerformers),
-                file.Properties.Duration, now.Length, now.LastWriteTimeUtc,
+                file.Properties.Duration is { Ticks: > 0 } length ? length : SoundFile.Length(path) ?? TimeSpan.Zero, now.Length, now.LastWriteTimeUtc,
                 Text(tag.Album), Text(tag.JoinedAlbumArtists), tag.Disc, tag.Track);
         }
-        catch (Exception) { return null; }      // 깨진 파일 하나 때문에 함께 넣은 곡들까지 놓치지 않는다
+        catch (IOException e) when (IsInUse(e)) { busy = true; return null; }
+        catch (Exception) { return ReadSound(path); }       // 깨진 파일 하나 때문에 함께 넣은 곡들까지 놓치지 않는다
 
         static string? Text(string? written) => string.IsNullOrWhiteSpace(written) ? null : TagText.Repair(written).Trim();
+    }
+
+    // 확장자와 내용이 다르거나 태그가 깨졌어도 소리는 날 수 있다. 다 읽은 것으로 적어 두어(Number) 켤 때마다 다시 읽지 않게 한다
+    private static SongInfo? ReadSound(string path)
+    {
+        try
+        {
+            var now = new FileInfo(path);
+            return SoundFile.Length(path) is { } length
+                ? Unread(path) with { Duration = length, Size = now.Length, Modified = now.LastWriteTimeUtc, Number = 0 } : null;
+        }
+        catch (Exception) { return null; }      // 그사이 파일이 없어졌다
     }
 
     /// <summary>파일이 없거나 읽지 못한 곡. 파일 이름만 보여주고, 읽을 수 있게 되면 새로 읽는다 (<see cref="IsStale"/>).</summary>
@@ -54,9 +78,11 @@ public sealed record SongInfo(string Path, string Title, string? Artist, TimeSpa
             using var file = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read);
             return false;
         }
-        catch (IOException e) when ((uint)e.HResult is 0x80070020 or 0x80070021) { return true; }
+        catch (IOException e) when (IsInUse(e)) { return true; }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
     }
+
+    private static bool IsInUse(IOException e) => (uint)e.HResult is 0x80070020 or 0x80070021;
 
     /// <summary>파일에서 읽은 적이 있는지. <see cref="Unread"/>면 false.</summary>
     [JsonIgnore]
