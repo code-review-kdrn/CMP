@@ -4,7 +4,7 @@
 
 <p><a href="../../"><img src="docs/showcase/media/readme/lang/en-on.svg" height="32" alt="English"></a><a href="README.ko.md"><img src="docs/showcase/media/readme/lang/ko-off.svg" height="32" alt="한국어"></a><a href="README.ja.md"><img src="docs/showcase/media/readme/lang/ja-off.svg" height="32" alt="日本語"></a></p>
 
-A Windows music player that looks like a pane of glass tinted by your album art. It plays the music files on your computer.
+A Windows music player that looks like a pane of glass tinted by your album art. It plays the music files on your computer and supports WASAPI exclusive mode.
 
 ![The window and spectrum change color to match the album art with each song](docs/showcase/media/readme/demo.webp)
 
@@ -53,6 +53,7 @@ Everything is included, so you can install it without an internet connection or 
 
 - **Supported formats:** MP3, FLAC, M4A, AAC, WAV, WMA, OGG, Opus
 - **Supported languages:** English, Korean, Japanese (the clips show the Korean version)
+- **WASAPI exclusive mode:** Plays straight to your output device, bypassing the Windows mixer.
 - **Media keys:** Global media keys are supported.
 
 <details>
@@ -72,7 +73,7 @@ Everything is included, so you can install it without an internet connection or 
 - Lyrics come in small, medium or large text. If you scroll by hand while "Auto-scroll" is on, it carries on from there.
 - If you switch the sound output device in Windows, playback carries on through the new one.
 - You can also choose the output device in Settings.
-- WASAPI exclusive mode is supported. You can turn it on in Settings. Other apps are silent during playback.
+- Turn on WASAPI exclusive mode in Settings. Other apps using the same device are silent during playback. Songs in a format the device doesn't support play in shared mode.
 
 **Playlist**
 - Drag the divider to resize the list. Make it narrow enough and it switches to a compact view.

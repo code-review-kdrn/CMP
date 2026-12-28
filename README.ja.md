@@ -4,7 +4,7 @@
 
 <p><a href="../../"><img src="docs/showcase/media/readme/lang/en-off.svg" height="32" alt="English"></a><a href="README.ko.md"><img src="docs/showcase/media/readme/lang/ko-off.svg" height="32" alt="한국어"></a><a href="README.ja.md"><img src="docs/showcase/media/readme/lang/ja-on.svg" height="32" alt="日本語"></a></p>
 
-アルバムアートの色に染まる、ガラスのような Windows 用音楽プレーヤーです。パソコンにある音楽ファイルを再生します。
+アルバムアートの色に染まる、ガラスのような Windows 用音楽プレーヤーです。パソコンにある音楽ファイルを再生し、WASAPI 排他モードに対応しています。
 
 ![曲が変わるたびに、ウィンドウとスペクトラムの色がアルバムアートに合わせて変わる様子](docs/showcase/media/readme/demo.webp)
 
@@ -53,6 +53,7 @@ Windows 11 と Windows 10(64ビット)で使えます。Windows 10 では、ウ�
 
 - **対応する再生形式:** MP3、FLAC、M4A、AAC、WAV、WMA、OGG、Opus
 - **対応言語:** 日本語、英語、韓国語(映像は韓国語で表示したものです)
+- **WASAPI 排他モード:** Windows のミキサーを通さず、出力デバイスで直接再生します。
 - **メディアキー:** グローバルメディアキーに対応しています。
 
 <details>
@@ -72,7 +73,7 @@ Windows 11 と Windows 10(64ビット)で使えます。Windows 10 では、ウ�
 - 歌詞の文字サイズは小、中、大から選べます。「自動スクロール」の途中で手でスクロールすると、その位置から続きます。
 - Windows で音声の出力先を変えると、新しい出力先で再生を続けます。
 - 設定で出力デバイスを選ぶこともできます。
-- WASAPI 排他モードに対応しています。設定でオンにでき、再生中はほかのアプリの音が出ません。
+- WASAPI 排他モードは設定でオンにします。再生中は、同じデバイスを使うほかのアプリの音が出ません。デバイスが対応していない形式の曲は共有モードで再生します。
 
 **再生リスト**
 - 境界線をドラッグして幅を調整できます。かなり狭くすると、簡潔な表示に切り替わります。

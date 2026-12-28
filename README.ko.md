@@ -4,7 +4,7 @@
 
 <p><a href="../../"><img src="docs/showcase/media/readme/lang/en-off.svg" height="32" alt="English"></a><a href="README.ko.md"><img src="docs/showcase/media/readme/lang/ko-on.svg" height="32" alt="한국어"></a><a href="README.ja.md"><img src="docs/showcase/media/readme/lang/ja-off.svg" height="32" alt="日本語"></a></p>
 
-앨범아트 색으로 물드는 유리창 같은 윈도우 음악 플레이어입니다. 내 컴퓨터에 있는 음악 파일을 재생합니다.
+앨범아트 색으로 물드는 유리창 같은 윈도우 음악 플레이어입니다. 내 컴퓨터에 있는 음악 파일을 재생하며, WASAPI 독점 모드를 지원합니다.
 
 ![곡이 바뀔 때마다 창과 스펙트럼 색이 앨범아트를 따라 바뀌는 모습](docs/showcase/media/readme/demo.webp)
 
@@ -53,6 +53,7 @@ Windows 11과 Windows 10(64비트)에서 쓸 수 있습니다. Windows 10에서�
 
 - **지원하는 재생 형식:** MP3, FLAC, M4A, AAC, WAV, WMA, OGG, Opus
 - **지원 언어:** 한국어, 영어, 일본어
+- **WASAPI 독점 모드:** 윈도우 믹서를 거치지 않고 출력 장치로 바로 재생합니다.
 - **미디어 키:** 글로벌 미디어 키를 지원합니다.
 
 <details>
@@ -72,7 +73,7 @@ Windows 11과 Windows 10(64비트)에서 쓸 수 있습니다. Windows 10에서�
 - 가사 글자는 작게, 보통, 크게 중에 고릅니다. '자동 스크롤' 중에 손으로 넘기면 그 자리에서 이어 갑니다.
 - Windows에서 소리 출력 장치를 바꾸면 새 장치로 이어서 재생합니다.
 - 설정에서 출력 장치를 직접 고를 수도 있습니다.
-- WASAPI 독점 모드를 지원합니다. 설정에서 켤 수 있으며, 재생하는 동안 다른 앱의 소리는 나지 않습니다.
+- WASAPI 독점 모드는 설정에서 켭니다. 재생하는 동안 같은 장치를 쓰는 다른 앱의 소리는 나지 않습니다. 장치가 지원하지 않는 형식의 곡은 공유 모드로 재생합니다.
 
 **재생목록**
 - 경계선을 끌어 폭을 조절합니다. 많이 줄이면 간소한 모습으로 바뀝니다.
