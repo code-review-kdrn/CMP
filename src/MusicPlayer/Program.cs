@@ -17,13 +17,14 @@ internal static class Program
     private static void Main(string[] args)
     {
         if (args is ["--link-files"]) { LinkFiles(); return; }
+        bool add = false;
         if (args is [ExplorerMenu.Argument])
         {
-            args = ExplorerMenu.Receive();
+            (args, add) = ExplorerMenu.Receive();
             if (args.Length == 0) return;
         }
         // 이미 켜져 있으면 화면을 준비하기 전에 파일만 넘기고 바로 끝낸다
-        if (!SingleInstance.Claim(args)) return;
+        if (!SingleInstance.Claim(args, add)) return;
         Settings = Task.Run(AppSettings.Load);
         Songs = Task.Run(SongCache.Load);
         XamlGeneratedProgram.XamlGeneratedMain();

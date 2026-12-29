@@ -36,6 +36,7 @@ public sealed class MusicLibrary(Player player, AppSettings settings, Dictionary
         await _turn.WaitAsync();
         try
         {
+            if (_restored) return;      // 켜자마자 연 파일로 목록을 새로 만들었다 (OpenAsync)
             Track[] early = [.. player.Tracks];
             var known = early.Select(t => t.FilePath).ToHashSet(StringComparer.OrdinalIgnoreCase);
             string[] files = [.. settings.Files.Where(known.Add)];
@@ -166,13 +167,21 @@ public sealed class MusicLibrary(Player player, AppSettings settings, Dictionary
         if (early.Any(t => !place.ContainsKey(t.FilePath) || !player.Tracks.Contains(t))) Save();
     }
 
-    /// <summary>목록에 넣고, 새로 들어간 곡 수와 이미 목록에 있어 건너뛴 곡 수를 돌려준다.</summary>
+    /// <summary>목록에 넣고, 새로 들어간 곡 수와 이미 목록에 있어 건너뛴 곡 수를 돌려준다. 한 곡이면 설정에 따라 번호가 이어지는 곡도 넣는다.</summary>
     /// <param name="paths">음악 파일이나 폴더(하위 폴더 포함). 이미 목록에 있는 곡은 건너뛴다.</param>
     /// <param name="play">true면 첫 번째 곡을 바로 재생한다.</param>
     /// <param name="before">이 곡 바로 앞에 넣는다. null이거나 그사이 목록에서 빠졌으면 맨 끝.</param>
     public async Task<(int Added, int Known)> AddAsync(IEnumerable<string> paths, bool play, Track? before = null)
     {
         var wanted = paths.Order(NaturalOrder.Instance).ToList();
+        var (added, known) = await AddWantedAsync(wanted, play, before);
+        if (wanted is not [var one]) return (added, known);
+        var (more, moreKnown) = await AddNumberedAsync(one);
+        return (added + more, known + moreKnown);
+    }
+
+    private async Task<(int Added, int Known)> AddWantedAsync(List<string> wanted, bool play, Track? before)
+    {
         // 목록에 있는 한 곡을 연 것이면 읽을 것이 없으므로 바로 재생한다
         if (play && wanted is [var only] && IndexOf(only) is >= 0 and var there) { player.Play(there); return (0, 1); }
         using var work = BackgroundWork.Begin();
@@ -196,6 +205,71 @@ public sealed class MusicLibrary(Player player, AppSettings settings, Dictionary
             if (known is not null) at = player.Tracks.IndexOf(known);
             if (play && at >= 0) player.Play(at);
             return (tracks.Count, skipped);
+        }
+        finally { _turn.Release(); }
+    }
+
+    // 설정을 켰으면, 방금 넣은 곡의 앞뒤에 번호가 이어지는 곡을 넣는다.
+    // 많으면 읽는 데 오래 걸리므로 고른 곡을 먼저 넣고 재생한 다음에 하고, 읽는 동안 다른 곡을 넣거나 열 수 있게 차례를 비워 둔다
+    private async Task<(int Added, int Known)> AddNumberedAsync(string file)
+    {
+        if (!settings.AddNumbered || IndexOf(file) < 0) return (0, 0);      // 넣지 못한 곡이거나 폴더다
+        using var work = BackgroundWork.Begin();
+        var known = Paths();
+        var (before, after) = await Task.Run(() =>
+        {
+            var (front, back) = NumberedFiles.Around(file);
+            return (Read(front), Read(back));
+
+            List<(string Path, SongInfo? Info)> Read(string[] files) => [.. files.Select(f => (f, known.Contains(f) ? null : SongInfo.ReadNew(f)))];
+        });
+        await _turn.WaitAsync();
+        try
+        {
+            if (IndexOf(file) is not (>= 0 and var at)) return (0, 0);      // 그사이 목록에서 빠졌다
+            known = Paths();
+            List<Track> front = New(before), back = New(after);
+            if (front.Count + back.Count > 0)
+            {
+                player.Surround(player.Tracks[at], front, back);
+                Save();
+                if (_restored) SaveSongs();
+            }
+            return (front.Count + back.Count, before.Concat(after).Count(f => known.Contains(f.Path)));
+
+            List<Track> New(List<(string Path, SongInfo? Info)> files) => [.. files.Where(f => !known.Contains(f.Path)).Select(f => f.Info).OfType<SongInfo>().Select(s => new Track(s))];
+        }
+        finally { _turn.Release(); }
+    }
+
+    /// <summary>목록을 비우고 이 파일들로 새로 채운 다음 곡 수를 돌려준다. 재생할 수 있는 곡이 없으면 지금 목록을 그대로 두고 0.</summary>
+    /// <param name="paths">음악 파일이나 폴더(하위 폴더 포함). 한 곡이면 설정에 따라 번호가 이어지는 곡도 넣는다.</param>
+    /// <param name="play">true면 첫 번째 곡을 바로 재생한다. false면 <see cref="Player.Replace"/>를 따른다.</param>
+    /// <param name="change"><see cref="ReplaceAsync"/>와 같다.</param>
+    public async Task<int> OpenAsync(IEnumerable<string> paths, bool play, Action<Action> change)
+    {
+        var wanted = paths.Order(NaturalOrder.Instance).ToList();
+        int count = await OpenWantedAsync(wanted, play, change);
+        return count > 0 && wanted is [var one] ? count + (await AddNumberedAsync(one)).Added : count;
+    }
+
+    private async Task<int> OpenWantedAsync(List<string> wanted, bool play, Action<Action> change)
+    {
+        using var work = BackgroundWork.Begin();
+        await _turn.WaitAsync();
+        try
+        {
+            var here = player.Tracks.ToDictionary(t => t.FilePath, StringComparer.OrdinalIgnoreCase);
+            var read = await Task.Run(() => FindMusic(wanted).Select(f => (Here: here.GetValueOrDefault(f), Info: here.ContainsKey(f) ? null : SongInfo.ReadNew(f))).ToList());
+            List<Track> tracks = [.. read.Select(r => r.Here ?? (r.Info is { } info ? new Track(info) : null)).OfType<Track>()];
+            if (tracks.Count == 0) return 0;
+            if (settings.SortBy == PlaylistOrder.ByAlbum) tracks = PlaylistOrder.Sort(tracks, settings.SortBy, settings.SortDirection);
+            RememberSongs();
+            _restored = true;       // 지난 목록은 이제 쓰지 않으므로, 아직 불러오지 않았으면 불러오지 않는다
+            change(() => player.Replace(tracks, play));
+            Save();
+            SaveSongs();
+            return tracks.Count;
         }
         finally { _turn.Release(); }
     }
@@ -282,16 +356,21 @@ public sealed class MusicLibrary(Player player, AppSettings settings, Dictionary
     // 태그 읽기는 느릴 수 있어 화면을 막지 않게 뒤에서 한다. 이미 목록에 있는 곡과 재생할 수 없는 파일은 뺀다
     private Task<(List<Track> Tracks, int Known)> ReadAsync(IReadOnlyList<string> paths)
     {
-        var known = player.Tracks.Select(t => t.FilePath).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var known = Paths();
         return Task.Run(() =>
         {
-            var files = paths
-                .SelectMany(p => Directory.Exists(p) ? Directory.EnumerateFiles(p, "*", WholeFolder).Order(NaturalOrder.Instance) : File.Exists(p) ? new[] { p } : Enumerable.Empty<string>())
-                .Where(Track.IsMusic).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            var files = FindMusic(paths);
             var added = files.Where(p => !known.Contains(p)).ToList();
             return (added.Select(SongInfo.ReadNew).OfType<SongInfo>().Select(s => new Track(s)).ToList(), files.Count - added.Count);
         });
     }
+
+    private HashSet<string> Paths() => player.Tracks.Select(t => t.FilePath).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+    // 폴더는 그 안의 음악 파일로 풀어 놓는다. 없는 파일은 뺀다
+    private static List<string> FindMusic(IEnumerable<string> paths) => [.. paths
+        .SelectMany(p => Directory.Exists(p) ? Directory.EnumerateFiles(p, "*", WholeFolder).Order(NaturalOrder.Instance) : File.Exists(p) ? new[] { p } : Enumerable.Empty<string>())
+        .Where(Track.IsMusic).Distinct(StringComparer.OrdinalIgnoreCase)];
 
     private void RememberSongs()
     {
@@ -302,7 +381,7 @@ public sealed class MusicLibrary(Player player, AppSettings settings, Dictionary
     private void SaveSongs()
     {
         RememberSongs();
-        var wanted = player.Tracks.Select(t => t.FilePath).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var wanted = Paths();
         try { wanted.UnionWith(SavedPlaylists.Load().SelectMany(p => p.Files)); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         SongCache.Save([.. songs.Values.Where(s => wanted.Contains(s.Path))]);

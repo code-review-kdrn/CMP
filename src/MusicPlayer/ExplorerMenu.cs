@@ -10,7 +10,7 @@ using Windows.Win32.UI.Shell;
 namespace MusicPlayer;
 
 /// <summary>
-/// 탐색기의 '열기'와 우클릭 메뉴의 'CMP에서 재생'으로 고른 파일을 받는다. 파일을 명령줄로 받으면 100개가 넘을 때 윈도우가 메뉴를 감추거나 한 곡만 넘기므로,
+/// 탐색기의 '열기'와 우클릭 메뉴의 'CMP에서 재생', 'CMP 재생목록에 추가'로 고른 파일을 받는다. 파일을 명령줄로 받으면 100개가 넘을 때 윈도우가 메뉴를 감추거나 한 곡만 넘기므로,
 /// 탐색기가 COM으로 이 프로그램을 실행해 고른 목록을 한 번에 넘기게 한다. 등록은 설치 파일(tools/setup.iss)이 한다.
 /// </summary>
 internal static class ExplorerMenu
@@ -19,6 +19,7 @@ internal static class ExplorerMenu
     public const string Argument = "-Embedding";
 
     private const string ClassId = "8DEFC524-D33C-46B7-A487-52C45321F43E";      // setup.iss의 MenuClass와 같아야 한다
+    private const string AddVerb = FileLinks.AppId + ".Queue";                  // 'CMP 재생목록에 추가'. 레지스트리의 이름 순서대로 보이므로 .Play 뒤에 오는 이름을 쓴다
     private static readonly TimeSpan GiveUp = TimeSpan.FromSeconds(30);          // 탐색기가 부르지 않으면 끝낸다
 
     /// <summary>지금 이 프로그램이 설치된 플레이어인지. 개발 중인 빌드가 설치된 플레이어의 등록을 건드리지 않게 할 때 쓴다.</summary>
@@ -37,13 +38,19 @@ internal static class ExplorerMenu
         if (!IsInstalled) return;
         foreach (string format in FileLinks.Formats)
         {
-            using var menu = Registry.CurrentUser.OpenSubKey($@"Software\Classes\SystemFileAssociations\{format}\shell\{FileLinks.AppId}.Play", writable: true);
-            menu?.SetValue(null, Strings.PlayHere);
+            Name(format, FileLinks.AppId + ".Play", Strings.PlayHere);
+            Name(format, AddVerb, Strings.AddHere);
+        }
+
+        static void Name(string format, string verb, string text)
+        {
+            using var menu = Registry.CurrentUser.OpenSubKey($@"Software\Classes\SystemFileAssociations\{format}\shell\{verb}", writable: true);
+            menu?.SetValue(null, text);
         }
     }
 
-    /// <summary>탐색기가 고른 파일을 넘길 때까지 기다린다. 넘어오지 않으면 비어 있다.</summary>
-    public static string[] Receive()
+    /// <summary>탐색기가 고른 파일을 넘길 때까지 기다린다. 넘어오지 않으면 비어 있다. Add는 재생목록에 추가만 하는 메뉴를 골랐는지.</summary>
+    public static (string[] Files, bool Add) Receive()
     {
         var command = new Command();
         // 화면을 그리는 스레드가 아닌 곳에 등록해야 메시지를 처리하지 않고도 부름을 받는다. SINGLEUSE: 다음에 메뉴를 누르면 새로 실행된다
@@ -54,7 +61,7 @@ internal static class ExplorerMenu
         }).GetAwaiter().GetResult();
         command.Done.Wait(GiveUp);
         CoRevokeClassObject(registration);
-        return command.Files;
+        return (command.Files, command.Add);
     }
 
     [ComVisible(true), ClassInterface(ClassInterfaceType.None)]
@@ -72,14 +79,17 @@ internal static class ExplorerMenu
         public int LockServer(bool locked) => 0;
     }
 
-    // 탐색기는 SetSelection으로 고른 파일을 알려준 다음 Execute를 부른다
+    // 탐색기는 Initialize로 고른 메뉴를, SetSelection으로 고른 파일을 알려준 다음 Execute를 부른다
     [ComVisible(true), ClassInterface(ClassInterfaceType.None)]
-    private sealed class Command : IExecuteCommand, IObjectWithSelection
+    private sealed class Command : IInitializeCommand, IExecuteCommand, IObjectWithSelection
     {
         private IShellItemArray? _selection;
 
         public string[] Files { get; private set; } = [];
+        public bool Add { get; private set; }
         public ManualResetEventSlim Done { get; } = new();
+
+        public void Initialize(string? verb, nint properties) => Add = string.Equals(verb, AddVerb, StringComparison.OrdinalIgnoreCase);
 
         public void SetSelection(IShellItemArray? selection) => _selection = selection;
 
@@ -125,6 +135,12 @@ internal static class ExplorerMenu
     {
         [PreserveSig] int CreateInstance(nint outer, in Guid type, out nint instance);
         [PreserveSig] int LockServer([MarshalAs(UnmanagedType.Bool)] bool locked);
+    }
+
+    [ComImport, Guid("85075ACF-231F-40EA-9610-D26B7B58F638"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IInitializeCommand
+    {
+        void Initialize([MarshalAs(UnmanagedType.LPWStr)] string? verb, nint properties);
     }
 
     [ComImport, Guid("7F9185B0-CB92-43C5-80A9-92277A4F7B54"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]

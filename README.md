@@ -79,11 +79,14 @@ Everything is included, so you can install it without an internet connection or 
 - Drag the divider to resize the list. Make it narrow enough and it switches to a compact view.
 - When the song changes, the list centers on it. It stays put while your mouse is over the list.
 - Use the buttons above the playlist to choose files to add, or to sort the songs again by artist, title, album, or file name. Sorting by album groups albums by artist and keeps each album in track order.
+- CMP can also add songs from the same folder with consecutive numbers in their file names when you add just one. Turn this on from the Playlist page in Settings.
 - If a song's file has gone missing, CMP asks whether to remove it from the playlist.
 
 **Opening from File Explorer**
 - Set CMP as your default app, and songs opened from File Explorer play in the window that's already open.
 - Even if it isn't the default app, you can right-click music files and choose "Play with CMP". It works with several files at once. In the new Windows 11 menu, it's under "Show more options".
+- Choose "Add to CMP playlist" from the same menu to add songs without interrupting what's playing.
+- CMP can also start a new playlist each time you open files. Turn this on from the Playlist page in Settings.
 
 **Backup and updates**
 - You can export your settings and playlists to a single file and restore them from it. Music files aren't included.

@@ -113,8 +113,7 @@
             <StackPanel x:Name="Tools" Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="2">
                 <Button x:Name="SortButton" Style="{StaticResource IconButton}" Width="34" Height="34" FontSize="15" Content="&#xE8CB;" Click="Sort_Click"
                         ToolTipService.ToolTip="{x:Bind text:Strings.SortAgain}" AutomationProperties.Name="{x:Bind text:Strings.SortAgain}" />
-                <Button Style="{StaticResource IconButton}" Width="34" Height="34" FontSize="15" Content="&#xE8B7;" Click="Add_Click"
-                        ToolTipService.ToolTip="{x:Bind text:Strings.ChooseFiles}" AutomationProperties.Name="{x:Bind text:Strings.ChooseFiles}" />
+                <Button x:Name="AddButton" Style="{StaticResource IconButton}" Width="34" Height="34" FontSize="15" Content="&#xE8B7;" Click="Add_Click" />
                 <Button x:Name="SavedButton" Style="{StaticResource IconButton}" Width="34" Height="34" FontSize="15" Content="&#xE8F1;" Click="Saved_Click"
                         ToolTipService.ToolTip="{x:Bind text:Strings.SavedPlaylistsHint}" AutomationProperties.Name="{x:Bind text:Strings.SavedPlaylistsHint}">
                     <FlyoutBase.AttachedFlyout>

@@ -2,11 +2,11 @@
 ; 받는 값: AppVersion(버전), Source(배포용 빌드 폴더), Output(설치 파일을 만들 폴더)
 
 ; Id: 레지스트리에 쓰는 내부 이름. 바꾸면 기존 파일 연결이 끊긴다
-; Folder: 설치 폴더의 이름. 시험용 Id를 주면 진짜 설치와 섞이지 않게 그 이름을 따른다
+; Folder: 설치 폴더와 설정 폴더의 이름. 시험용 Id를 주면 진짜 설치와 섞이지 않게 그 이름을 따른다
 #ifndef Id
   #define Id "MusicPlayerPC"
   #define Folder "CMP"
-#else
+#elif !defined(Folder)
   #define Folder Id
 #endif
 #ifndef AppGuid
@@ -17,10 +17,13 @@
   #define MenuClass "8DEFC524-D33C-46B7-A487-52C45321F43E"
 #endif
 ; 화면에 보이는 이름 (Code-review's Music Player). FileLinks.cs의 AppName과 같아야 한다
-#define Name "CMP"
+; 시험용이면 폴더 이름을 따른다. 같은 이름이면 시험본을 제거할 때 진짜 CMP의 바로가기까지 지워진다
+#define Name Id == "MusicPlayerPC" ? "CMP" : Folder
 ; 1.0.36까지 쓰던 이름
 #define OldName "Music Player"
 #define Exe "MusicPlayer.exe"
+; 1.0.42까지 설치하던 폴더
+#define OldDir "{localappdata}\Programs\" + Id
 
 [Setup]
 ; 이 값이 같아야 기존 설치를 알아보고 업데이트한다. 바꾸지 말 것
@@ -127,7 +130,9 @@ ko.ClickFinish=탐색기에서 음악 파일을 오른쪽 클릭하고 '추가 �
 ja.ClickFinish=エクスプローラーで音楽ファイルを右クリックし、「その他のオプションを確認」から「{#Name} で再生」を選ぶこともできます。
 ko.ExitSetupMessage=아직 설치가 끝나지 않았습니다. 지금 그만두면 {#Name}가 설치되지 않습니다.%n%n설치를 그만두시겠습니까?
 ko.ExitSetupTitle=설치 그만두기
+en.ConfirmUninstall=Uninstall %1?
 ko.ConfirmUninstall=%1를 제거하시겠습니까?
+ja.ConfirmUninstall=%1 をアンインストールしますか？
 ko.UninstallStatusLabel=%1를 제거하는 동안 잠시 기다려 주세요.
 ko.UninstalledAll=%1를 제거했습니다.
 ko.StatusUninstalling=%1를 제거하는 중...
@@ -135,7 +140,7 @@ ko.ShutdownBlockReasonInstallingApp=%1를 설치하는 중입니다.
 ko.ShutdownBlockReasonUninstallingApp=%1를 제거하는 중입니다.
 
 [CustomMessages]
-; PlayHere는 Strings.cs의 PlayHere와 같게 유지한다
+; PlayHere와 AddHere는 Strings.cs의 같은 이름과 같게 유지한다
 en.AppDescription=Music player
 ko.AppDescription=음악 플레이어
 ja.AppDescription=音楽プレーヤー
@@ -145,6 +150,9 @@ ja.FileType=%1 ファイル
 en.PlayHere=Play with {#Name}
 ko.PlayHere={#Name}에서 재생
 ja.PlayHere={#Name} で再生
+en.AddHere=Add to {#Name} playlist
+ko.AddHere={#Name} 재생목록에 추가
+ja.AddHere={#Name} の再生リストに追加
 ; Windows 10에는 '추가 옵션 표시'가 없고 우클릭 메뉴에 바로 나온다. ClickFinish 대신 쓴다
 en.ClickFinish10=You can also right-click music files in File Explorer and choose "Play with {#Name}".
 ko.ClickFinish10=탐색기에서 음악 파일을 오른쪽 클릭하고 '{#Name}에서 재생'을 골라도 됩니다.
@@ -176,6 +184,15 @@ ja.Agree=「%1」を押すと、上記の Microsoft のライセンス条項に�
 en.NoAccess={#Name} can't be installed in this folder because it requires administrator rights or is read-only.%n%n%1%n%nChoose a different folder.
 ko.NoAccess=관리자 권한이 필요하거나 쓸 수 없는 폴더라서 {#Name}를 설치할 수 없습니다.%n%n%1%n%n다른 폴더를 고르세요.
 ja.NoAccess=管理者権限が必要、または書き込みできないフォルダーのため、{#Name} をインストールできません。%n%n%1%n%n別のフォルダーを選んでください。
+en.AlsoDelete=&Also delete settings and playlists
+ko.AlsoDelete=설정과 재생목록도 삭제(&D)
+ja.AlsoDelete=設定と再生リストも削除する(&D)
+en.MusicStays=Your music files won't be deleted.
+ko.MusicStays=음악 파일은 삭제하지 않습니다.
+ja.MusicStays=音楽ファイルは削除されません。
+en.UninstallButton=&Uninstall
+ko.UninstallButton=제거(&U)
+ja.UninstallButton=アンインストール(&U)
 en.StillRunning={#Name} is running.%nClose the player, then click OK.
 ko.StillRunning={#Name}가 켜져 있습니다.%n플레이어를 닫은 다음 확인을 누르세요.
 ja.StillRunning={#Name} が起動しています。%nプレーヤーを閉じてから OK を押してください。
@@ -187,6 +204,12 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; Flags: unchecked
 ; 옛 이름의 바로가기가 새 이름과 나란히 남지 않게 한다
 Type: files; Name: "{autoprograms}\{#OldName}.lnk"
 Type: files; Name: "{autodesktop}\{#OldName}.lnk"; Tasks: desktopicon
+; 1.0.42까지 설치하던 폴더. 지금 폴더와 따로라서 제거해도 남으므로 업데이트할 때 지운다
+Type: filesandordirs; Name: "{#OldDir}"; Check: HasOldDir
+
+[UninstallDelete]
+; 업데이트할 때 쓰는 중이라 다 지우지 못했으면 제거할 때 지운다
+Type: filesandordirs; Name: "{#OldDir}"; Check: HasOldDir
 
 [Files]
 ; 설치 전 화면에 보여줄 글. 설치하지는 않는다. libraries.txt는 THIRD-PARTY-NOTICES.md와 같게 유지한다
@@ -229,8 +252,12 @@ Root: HKCU; Subkey: "Software\Classes\{#Id}.{#Ext}\DefaultIcon"; ValueType: stri
 Root: HKCU; Subkey: "Software\Classes\{#Id}.{#Ext}\shell\open"; ValueType: string; ValueName: "MultiSelectModel"; ValueData: "Player"
 Root: HKCU; Subkey: "Software\Classes\{#Id}.{#Ext}\shell\open\command"; ValueType: string; ValueData: """{app}\{#Exe}"" ""%1"""
 Root: HKCU; Subkey: "Software\Classes\{#Id}.{#Ext}\shell\open\command"; ValueType: string; ValueName: "DelegateExecute"; ValueData: "{{{#MenuClass}}"
+Root: HKCU; Subkey: "Software\Classes\.{#Ext}"; Flags: uninsdeletekeyifempty
+Root: HKCU; Subkey: "Software\Classes\.{#Ext}\OpenWithProgids"; Flags: uninsdeletekeyifempty
 Root: HKCU; Subkey: "Software\Classes\.{#Ext}\OpenWithProgids"; ValueType: string; ValueName: "{#Id}.{#Ext}"; ValueData: ""; Flags: uninsdeletevalue
 Root: HKCU; Subkey: "Software\{#Id}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".{#Ext}"; ValueData: "{#Id}.{#Ext}"
+; '새 앱으로 열 수 있습니다' 알림을 보였다는 윈도우의 기록
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\ApplicationAssociationToasts"; ValueType: none; ValueName: "{#Id}.{#Ext}_.{#Ext}"; Flags: uninsdeletevalue dontcreatekey
 ; 우클릭 메뉴. 기본 앱이 다른 플레이어여도 보인다. NeverDefault: 두 번 눌렀을 때의 동작은 건드리지 않는다
 ; 글자는 플레이어가 고른 언어로 바꿔 쓰므로(ExplorerMenu.cs), 업데이트할 때 덮어쓰지 않는다
 Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.{#Ext}"; Flags: uninsdeletekeyifempty
@@ -240,6 +267,12 @@ Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.{#Ext}\shell\{#Id}
 Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.{#Ext}\shell\{#Id}.Play"; ValueType: string; ValueName: "NeverDefault"; ValueData: ""
 Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.{#Ext}\shell\{#Id}.Play"; ValueType: string; ValueName: "MultiSelectModel"; ValueData: "Player"
 Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.{#Ext}\shell\{#Id}.Play\command"; ValueType: string; ValueName: "DelegateExecute"; ValueData: "{{{#MenuClass}}"
+; 재생하지 않고 재생목록에 더하기만 하는 메뉴. 같은 COM 클래스가 이름(.Queue)으로 가린다 (ExplorerMenu.cs의 AddVerb)
+Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.{#Ext}\shell\{#Id}.Queue"; ValueType: string; ValueData: "{cm:AddHere}"; Flags: uninsdeletekey createvalueifdoesntexist
+Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.{#Ext}\shell\{#Id}.Queue"; ValueType: string; ValueName: "Icon"; ValueData: "{app}\{#Exe}"
+Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.{#Ext}\shell\{#Id}.Queue"; ValueType: string; ValueName: "NeverDefault"; ValueData: ""
+Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.{#Ext}\shell\{#Id}.Queue"; ValueType: string; ValueName: "MultiSelectModel"; ValueData: "Player"
+Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.{#Ext}\shell\{#Id}.Queue\command"; ValueType: string; ValueName: "DelegateExecute"; ValueData: "{{{#MenuClass}}"
 #endsub
 
 ; src/MusicPlayer/Library/Track.cs의 Extensions와 같게 유지한다. 끝에도 ;를 붙인다
@@ -252,18 +285,18 @@ Filename: "{app}\{#Exe}"; Parameters: "--link-files"; Description: "{cm:LinkFile
 Filename: "{app}\{#Exe}"; Description: "{cm:LaunchProgram,{#Name}}"; Flags: nowait postinstall skipifsilent
 
 [Code]
+const
+  UninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{{#AppGuid}}_is1';
+
 var
   InstalledVersion: String;     // 이미 설치된 버전. 새로 설치하는 것이면 비어 있다
   InstalledDir: String;         // 이미 설치된 폴더. 새로 설치하거나 폴더가 없어졌으면 비어 있다
 
 function InitializeSetup(): Boolean;
-var
-  Key: String;
 begin
-  Key := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{{#AppGuid}}_is1';
-  if not RegQueryStringValue(HKCU, Key, 'DisplayVersion', InstalledVersion) then
+  if not RegQueryStringValue(HKCU, UninstallKey, 'DisplayVersion', InstalledVersion) then
     InstalledVersion := '';
-  if not RegQueryStringValue(HKCU, Key, 'Inno Setup: App Path', InstalledDir) or not DirExists(InstalledDir) then
+  if not RegQueryStringValue(HKCU, UninstallKey, 'Inno Setup: App Path', InstalledDir) or not DirExists(InstalledDir) then
     InstalledDir := '';
   Result := True;
 end;
@@ -275,6 +308,12 @@ begin
     Result := InstalledDir
   else
     Result := ExpandConstant('{localappdata}\Programs\{#Folder}');
+end;
+
+// 옛 폴더 안에 새로 설치하는 것이면 지우지 않는다
+function HasOldDir(): Boolean;
+begin
+  Result := Pos(Lowercase(ExpandConstant('{#OldDir}\')), Lowercase(ExpandConstant('{app}\'))) <> 1;
 end;
 
 function IsNewInstall(): Boolean;
@@ -457,10 +496,178 @@ begin
   RegisterExtraCloseApplicationsResource(False, ExpandConstant('{localappdata}\Programs\{#Id}\{#Exe}'));
 end;
 
+// ------------------------------------------------------------ 제거
+
+// Inno Setup의 제거 확인 창에는 체크박스를 넣을 수 없다. 윈도우에서 제거를 누르면 그 창이 나오지 않게 /SILENT로 실행하고,
+// /ASK=1을 보고 체크박스가 있는 창(AskUninstall)을 대신 보여준다
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssPostInstall then
+    RegWriteStringValue(HKCU, UninstallKey, 'UninstallString', '"' + ExpandConstant('{uninstallexe}') + '" /SILENT /ASK=1');
+end;
+
+// 설정, 재생목록, 곡 정보와 그 사본. 모두 AppSettings.PathOf가 정하는 폴더에 .json으로 저장된다.
+// 다른 프로그램이 같은 이름의 폴더를 쓸 수도 있으므로 CMP가 만든 파일만 지우고, 폴더는 비었을 때만 지운다
+procedure DeleteData(Dir: String);
+begin
+  DelTree(Dir + '\*.json*', False, True, False);
+  RemoveDir(Dir);
+end;
+
+function HasData(Dir: String): Boolean;
+begin
+  Result := FileExists(Dir + '\settings.json') or FileExists(Dir + '\playlists.json') or FileExists(Dir + '\songs.json');
+end;
+
+// 윈도우가 이 폴더의 플레이어에 대해 따로 적어 둔 것을 지운다. 경로로 CMP의 것임을 알 수 있는 것만 지운다
+procedure ForgetPlayer(Dir: String);
+var
+  Player, Key, Text: String;
+  Keys: TArrayOfString;
+  I: Integer;
+begin
+  Player := Dir + '\{#Exe}';
+  // 이름과 회사
+  Key := 'Software\Classes\Local Settings\Software\Microsoft\Windows\Shell\MuiCache';
+  RegDeleteValue(HKCU, Key, Player + '.FriendlyAppName');
+  RegDeleteValue(HKCU, Key, Player + '.ApplicationCompany');
+  // 실행한 기록과 호환성 검사 결과
+  Key := 'Software\Microsoft\Windows\CurrentVersion\Explorer\FeatureUsage';
+  if RegGetSubkeyNames(HKCU, Key, Keys) then
+    for I := 0 to GetArrayLength(Keys) - 1 do
+      RegDeleteValue(HKCU, Key + '\' + Keys[I], Player);
+  RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Search\JumplistData', Player);
+  Key := 'Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Compatibility Assistant\Store';
+  RegDeleteValue(HKCU, Key, Player);
+  RegDeleteValue(HKCU, Key, Dir + '\unins000.exe');
+  // 시작 메뉴
+  Key := 'Software\Microsoft\Windows\CurrentVersion\Start\TileProperties\W~' + Dir;
+  RegDeleteKeyIncludingSubkeys(HKCU, Key + '\{#Exe}');
+  RegDeleteKeyIfEmpty(HKCU, Key);
+  // 소리 크기. 키 이름은 알 수 없고, 값에 드라이브 글자를 뺀 실행 파일의 경로가 들어 있다
+  Key := 'Software\Microsoft\Internet Explorer\LowRegistry\Audio\PolicyConfig\PropertyStore';
+  if RegGetSubkeyNames(HKCU, Key, Keys) then
+    for I := 0 to GetArrayLength(Keys) - 1 do
+      if RegQueryStringValue(HKCU, Key + '\' + Keys[I], '', Text) and (Pos(Lowercase(Copy(Player, 3, Length(Player)) + '%b'), Lowercase(Text)) > 0) then
+        RegDeleteKeyIncludingSubkeys(HKCU, Key + '\' + Keys[I]);
+end;
+
+var
+  DataDir, OldDataDir: String;
+  DeletesData: Boolean;     // 설정과 재생목록도 지운다
+  Removed: Boolean;         // 취소하지 않고 제거했다
+
+function Asks(): Boolean;
+begin
+  Result := not UninstallSilent() or (ExpandConstant('{param:ASK|0}') = '1');
+end;
+
+// 제거할지 묻는다. 지울 설정이 있으면 함께 지울지도 고르게 한다
+function AskUninstall(): Boolean;
+var
+  Form: TSetupForm;
+  Question, Hint: TNewStaticText;
+  Data: TNewCheckBox;
+  Yes, No: TNewButton;
+  Margin, Y: Integer;
+begin
+  Margin := ScaleX(20);
+  Form := CreateCustomForm(ScaleX(380), ScaleY(150), False, False);
+  try
+    Form.Caption := FmtMessage(SetupMessage(msgUninstallAppFullTitle), ['{#Name}']);
+
+    Question := TNewStaticText.Create(Form);
+    Question.Parent := Form;
+    Question.Caption := FmtMessage(SetupMessage(msgConfirmUninstall), ['{#Name}']);
+    Question.Font.Size := 11;
+    Question.Left := Margin;
+    Question.Top := ScaleY(18);
+    Y := Question.Top + Question.Height + ScaleY(16);
+
+    Data := TNewCheckBox.Create(Form);
+    Data.Parent := Form;
+    Data.Caption := CustomMessage('AlsoDelete');
+    Data.SetBounds(Margin, Y, Form.ClientWidth - 2 * Margin, ScaleY(20));
+    Data.Visible := HasData(DataDir) or HasData(OldDataDir);
+    if Data.Visible then Y := Data.Top + Data.Height + ScaleY(4);
+
+    Hint := TNewStaticText.Create(Form);
+    Hint.Parent := Form;
+    Hint.Caption := CustomMessage('MusicStays');
+    Hint.Left := Margin;
+    if Data.Visible then Hint.Left := Margin + ScaleX(18);     // 체크박스의 글자에 맞춘다
+    Hint.Top := Y;
+    Y := Hint.Top + Hint.Height + ScaleY(22);
+
+    No := TNewButton.Create(Form);
+    No.Parent := Form;
+    No.Caption := SetupMessage(msgButtonCancel);
+    No.ModalResult := mrCancel;
+    No.Cancel := True;
+    Yes := TNewButton.Create(Form);
+    Yes.Parent := Form;
+    Yes.Caption := CustomMessage('UninstallButton');
+    Yes.ModalResult := mrOk;
+    Yes.Default := True;
+    No.Width := Form.CalculateButtonWidth([Yes.Caption, No.Caption]);
+    Yes.Width := No.Width;
+    No.Height := ScaleY(25);
+    Yes.Height := No.Height;
+    No.Left := Form.ClientWidth - Margin - No.Width;
+    Yes.Left := No.Left - ScaleX(8) - Yes.Width;
+    No.Top := Y;
+    Yes.Top := Y;
+    Form.ClientHeight := Y + No.Height + ScaleY(16);
+
+    Form.ActiveControl := Yes;
+    Result := Form.ShowModal() = mrOk;
+    DeletesData := Data.Visible and Data.Checked;
+  finally
+    Form.Free();
+  end;
+end;
+
 // 켜진 채로 제거하면 파일이 남으므로 먼저 닫게 한다. 이름은 SingleInstance.cs의 Name과 같아야 한다
 function InitializeUninstall(): Boolean;
 begin
+  DataDir := ExpandConstant('{localappdata}\{#Folder}');
+  OldDataDir := ExpandConstant('{localappdata}\{#Id}');     // 1.0.42까지 쓰던 곳. 남아 있으면 다시 설치했을 때 읽는다
   Result := True;
   while Result and CheckForMutexes('{#Id}') do
     Result := SuppressibleMsgBox(CustomMessage('StillRunning'), mbError, MB_OKCANCEL, IDCANCEL) = IDOK;
+  if Result and Asks() then Result := AskUninstall();
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if CurUninstallStep = usPostUninstall then
+  begin
+    Removed := True;
+    ForgetPlayer(ExpandConstant('{app}'));
+    ForgetPlayer(ExpandConstant('{#OldDir}'));
+    // 탐색기가 우클릭 메뉴의 COM 클래스를 확인한 기록
+    RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Shell Extensions\Cached', '{{#MenuClass}} {7F9185B0-CB92-43C5-80A9-92277A4F7B54} 0xFFFF');
+    if DeletesData then
+    begin
+      DeleteData(DataDir);
+      DeleteData(OldDataDir);
+    end;
+  end;
+  // /SILENT에서는 다 지웠다는 안내도 나오지 않는다
+  if (CurUninstallStep = usDone) and UninstallSilent() and Asks() then
+    MsgBox(FmtMessage(SetupMessage(msgUninstalledAll), ['{#Name}']), mbInformation, MB_OK);
+end;
+
+// 제거 프로그램은 임시 폴더에 만든 자기 사본(5MB)으로 돌아가고, 그 사본은 끝난 뒤에도 남는다. 켜져 있는 동안은 지울 수 없으므로
+// 조금 뒤에 지우게 맡긴다. 그때도 지우지 못하면 그대로 두어, 다음에 Inno Setup이 알아서 지우게 한다
+procedure DeinitializeUninstall();
+var
+  Dir, Me: String;
+  Code: Integer;
+begin
+  Me := ParamStr(0);
+  Dir := ExtractFileDir(Me);
+  if not Removed or (CompareText(ExtractFileName(Me), '_unins.tmp') <> 0) then Exit;
+  Exec(ExpandConstant('{cmd}'), Format('/d /c ping -n 3 127.0.0.1 >nul & del /f /q "%s" & if not exist "%s" (del /f /q "%s\_unins-done.tmp" & rd "%s")', [Me, Me, Dir, Dir]),
+    ExpandConstant('{sys}'), SW_HIDE, ewNoWait, Code);
 end;

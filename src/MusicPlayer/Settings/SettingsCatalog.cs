@@ -32,16 +32,6 @@ public static class SettingsCatalog
                 new ChoiceSetting(s, x => x.LyricsSize, [.. LyricsSizes.All.Select(z => new Choice(z.Id, z.Name()))])
                     { Label = Strings.TextSize },
             ]),
-            new(Strings.PlaylistSection,
-            [
-                new ToggleSetting(s, x => x.ShowListArt) { Label = Strings.ShowListArt },
-                new ToggleSetting(s, x => x.SmoothScroll) { Label = Strings.SmoothScroll, Description = Strings.SmoothScrollHint },
-                // 모양을 되돌리려다 직접 맞춘 곡 순서까지 바뀌지 않게, 기본값으로 되돌리지 않는다
-                new ChoiceSetting(s, x => x.SortBy, [new(PlaylistOrder.ByArtist, Strings.ArtistName), new(PlaylistOrder.ByTitle, Strings.SongTitle), new(PlaylistOrder.ByAlbum, Strings.AlbumName), new(PlaylistOrder.ByFileName, Strings.FileName)])
-                    { Label = Strings.SortBy, KeepOnReset = true },
-                new ChoiceSetting(s, x => x.SortDirection, [new(PlaylistOrder.Ascending, Strings.Ascending), new(PlaylistOrder.Descending, Strings.Descending)])
-                    { Label = Strings.SortDirection, KeepOnReset = true },
-            ]),
         ]),
         new(Strings.Playback, "\uE768",
         [
@@ -53,6 +43,27 @@ public static class SettingsCatalog
             [
                 new DeviceSetting(s) { Label = Strings.OutputDevice },
                 new ToggleSetting(s, x => x.ExclusiveMode) { Label = Strings.ExclusiveMode, Description = Strings.ExclusiveModeHint },
+            ]),
+        ]),
+        new(Strings.Playlist, "\uE8FD",
+        [
+            new(Strings.AddingSongs,
+            [
+                new ToggleSetting(s, x => x.OpenReplaces) { Label = Strings.OpenReplaces, Description = Strings.OpenReplacesHint },
+                new ToggleSetting(s, x => x.AddNumbered) { Label = Strings.AddNumbered },
+            ]),
+            new(Strings.Sorting,
+            [
+                // 다른 설정을 되돌리려다 직접 맞춘 곡 순서까지 바뀌지 않게, 기본값으로 되돌리지 않는다
+                new ChoiceSetting(s, x => x.SortBy, [new(PlaylistOrder.ByArtist, Strings.ArtistName), new(PlaylistOrder.ByTitle, Strings.SongTitle), new(PlaylistOrder.ByAlbum, Strings.AlbumName), new(PlaylistOrder.ByFileName, Strings.FileName)])
+                    { Label = Strings.SortBy, KeepOnReset = true },
+                new ChoiceSetting(s, x => x.SortDirection, [new(PlaylistOrder.Ascending, Strings.Ascending), new(PlaylistOrder.Descending, Strings.Descending)])
+                    { Label = Strings.SortDirection, KeepOnReset = true },
+            ]),
+            new(Strings.Screen,
+            [
+                new ToggleSetting(s, x => x.ShowListArt) { Label = Strings.ShowListArt },
+                new ToggleSetting(s, x => x.SmoothScroll) { Label = Strings.SmoothScroll, Description = Strings.SmoothScrollHint },
             ]),
         ]),
         new(Strings.Shortcuts, "\uE765",

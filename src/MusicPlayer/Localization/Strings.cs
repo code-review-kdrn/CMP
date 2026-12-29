@@ -83,6 +83,10 @@ public static class Strings
     public static string AddToPlaylist => In("재생목록에 추가", "Add to playlist", "再生リストに追加");
     public static string MusicFiles => In("음악 파일", "Music files", "音楽ファイル");
     public static string ChooseFiles => In("파일을 골라 추가", "Choose files to add", "ファイルを選んで追加");
+    public static string OpenAsNewPlaylist => In("파일을 골라 새 재생목록으로 열기", "Choose files to open as a new playlist", "ファイルを選んで新しい再生リストとして開く");
+    public static string Open => In("열기", "Open", "開く");
+    public static string Opening => In("여는 중…", "Opening…", "開いています…");
+    public static string PlaylistMade(int count) => In($"{count}곡으로 재생목록을 새로 만들었습니다", $"Started a new playlist with {Songs(count)}", $"{count}曲で新しい再生リストを作りました");
     public static string InsertTop => In("맨 위에 넣기", "Add to top", "一番上に追加");
     public static string InsertBottom => In("맨 아래에 넣기", "Add to bottom", "一番下に追加");
     public static string InsertHere => In("여기에 넣기", "Add here", "ここに追加");
@@ -178,7 +182,6 @@ public static class Strings
     public static string Small => In("작게", "Small", "小");
     public static string Medium => In("보통", "Medium", "中");
     public static string Large => In("크게", "Large", "大");
-    public static string PlaylistSection => In("재생목록", "Playlist", "再生リスト");
     public static string ShowListArt => In("앨범아트 표시", "Show album art", "アルバムアートを表示");
     public static string SmoothScroll => In("스크롤 애니메이션", "Scroll animation", "スクロールアニメーション");
     public static string SmoothScrollHint => In("곡이 바뀔 때 스크롤 애니메이션이 동작합니다", "Animates scrolling when the song changes", "曲が変わるときにスクロールアニメーションが動作します");
@@ -190,6 +193,12 @@ public static class Strings
     public static string SortDirection => In("정렬 방향", "Sort order", "並べ替えの方向");
     public static string Ascending => In("오름차순", "Ascending", "昇順");
     public static string Descending => In("내림차순", "Descending", "降順");
+
+    public static string AddingSongs => In("열기와 추가", "Opening and adding", "開く・追加");
+    public static string Sorting => In("정렬", "Sorting", "並べ替え");
+    public static string AddNumbered => In("번호가 이어지는 곡 함께 추가", "Add consecutively numbered songs", "番号が続く曲も一緒に追加");
+    public static string OpenReplaces => In("파일을 열 때 재생목록 새로 만들기", "Start a new playlist when opening files", "ファイルを開くときに再生リストを新しく作る");
+    public static string OpenReplacesHint => In("기존 재생목록을 비우고 새로 연 곡으로 채웁니다", "Clears the current playlist and fills it with the songs you open", "今の再生リストを空にして、開いた曲を入れます");
 
     public static string Playback => In("재생", "Playback", "再生");
     public static string Sound => In("소리", "Sound", "サウンド");
@@ -240,8 +249,9 @@ public static class Strings
     public static string FileLinks => In("탐색기 연결", "File associations", "ファイルの関連付け");
     public static string OpenMusicFiles => In("음악 파일을 이 플레이어로 열기", "Open music files with this player", "音楽ファイルをこのプレーヤーで開く");
     public static string OpenMusicFilesHint => In("윈도우 설정을 열고 자동으로 일괄 처리합니다", "Opens Windows Settings and changes them all automatically", "Windows の設定を開いて自動で一括処理します");
-    // 탐색기 우클릭 메뉴. 설치할 때 쓰는 글자(tools/setup.iss의 PlayHere)와 같게 유지한다
+    // 탐색기 우클릭 메뉴. 설치할 때 쓰는 글자(tools/setup.iss의 PlayHere, AddHere)와 같게 유지한다
     public static string PlayHere => In("CMP에서 재생", "Play with CMP", "CMP で再生");
+    public static string AddHere => In("CMP 재생목록에 추가", "Add to CMP playlist", "CMP の再生リストに追加");
     public static string AfterInstall => In("설치한 뒤 쓸 수 있습니다", "Available after installation", "インストール後に使えます");
     public static string Linked => In("연결됨", "Linked", "設定済み");
     public static string LinkAll => In("모두 연결", "Link all", "すべて設定");

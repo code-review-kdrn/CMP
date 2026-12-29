@@ -92,6 +92,7 @@ public sealed partial class PlaylistView : UserControl
                     Thumbnails.Shown = settings.ShowListArt;
                     BuildRows();
                     break;
+                case nameof(AppSettings.OpenReplaces): ShowAddLabel(); break;
                 case nameof(AppSettings.SortBy) or nameof(AppSettings.SortDirection): Sort(); break;
             }
         };
@@ -112,6 +113,7 @@ public sealed partial class PlaylistView : UserControl
         player.Tracks.CollectionChanged += (_, _) => { ShowHints(); ShowCount(); RefreshFoundSoon(); };
         ShowHints();
         ShowCount();
+        ShowAddLabel();
         player.ReservedChanged += ShowReserved;
         Languages.Changed += ShowLanguage;
         theme.Changed += ShowAccent;
@@ -329,6 +331,8 @@ public sealed partial class PlaylistView : UserControl
 
     // ------------------------------------------------------------ 곡 추가와 저장된 재생목록
 
+    private void ShowAddLabel() => AddButton.SetLabel(_settings.OpenReplaces ? Strings.OpenAsNewPlaylist : Strings.ChooseFiles);
+
     private void Add_Click(object sender, RoutedEventArgs e) => AddRequested?.Invoke();
 
     private void Saved_Click(object sender, RoutedEventArgs e)
@@ -339,14 +343,17 @@ public sealed partial class PlaylistView : UserControl
     private async void LoadSaved(SavedPlaylist playlist)
     {
         Noticed?.Invoke(Strings.LoadingPlaylist);
-        await _library.ReplaceAsync(playlist.Files, change =>
-        {
-            SearchBox.Text = "";
-            Search();
-            Rebuild(change);
-        });
+        await _library.ReplaceAsync(playlist.Files, Refill);
         Noticed?.Invoke(Strings.PlaylistLoaded(playlist.Name));
         await _library.CheckAsync();
+    }
+
+    /// <summary>목록을 통째로 바꾸는 일을 한다. 찾던 말은 지운다.</summary>
+    public void Refill(Action change)
+    {
+        SearchBox.Text = "";
+        Search();
+        Rebuild(change);
     }
 
     // 여러 곡이 한꺼번에 바뀔 때, 곡마다 줄이 따로 움직이지 않게 목록을 떼어 놓고 바꾼 다음 지금 곡이 있는 곳을 보여준다
@@ -408,6 +415,7 @@ public sealed partial class PlaylistView : UserControl
         Bindings.Update();
         BuildRows();
         ShowCount();
+        ShowAddLabel();
         ShowReserved();
         RefreshFound();     // 아티스트가 없는 곡은 찾아지는 말이 달라진다
     }

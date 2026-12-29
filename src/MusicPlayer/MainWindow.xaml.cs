@@ -39,6 +39,7 @@ public sealed partial class MainWindow : Window
     private readonly Command[] _commands;
     private readonly DispatcherTimer _noticeTimer = new() { Interval = TimeSpan.FromSeconds(2.5) };
     private readonly List<string> _opening = [];        // 탐색기에서 열었고 아직 목록에 넣지 않은 파일
+    private readonly TaskCompletionSource _restored = new();        // 지난 목록을 다 불러왔다
     private static readonly TimeSpan Gather = TimeSpan.FromSeconds(0.25);      // 함께 연 파일이 더 들어오는지 기다리는 시간
     private readonly DispatcherTimer _openTimer = new() { Interval = Gather };
     private readonly DispatcherTimer _restTimer = new() { Interval = TimeSpan.FromSeconds(0.5) };
@@ -140,6 +141,7 @@ public sealed partial class MainWindow : Window
             GlassWindow.BringToFront(this);
             await opened;
             if (!library.Ready) await library.RestoreAsync();
+            _restored.TrySetResult();
             await library.CheckAsync();
             await Updates.CheckAsync();
         };
@@ -460,18 +462,28 @@ public sealed partial class MainWindow : Window
         return after < _player.Tracks.Count ? _player.Tracks[after] : null;
     }
 
-    // 파일 선택 창을 최근에 재생한 곡이 있는 폴더에서 연다. 그런 곳이 없으면 음악 폴더에서 연다
+    // 설정에 따라 고른 파일을 목록에 더하거나, 고른 파일로 목록을 새로 만든다. 파일 선택 창을 최근에 재생한 곡이 있는 폴더에서 연다. 그런 곳이 없으면 음악 폴더에서 연다
     private async void ChooseFiles()
     {
         if (_choosing) return;
         _choosing = true;
+        bool replace = _settings.OpenReplaces;
         try
         {
-            var picker = new FileOpenPicker(AppWindow.Id) { Title = Strings.AddToPlaylist, CommitButtonText = Strings.Add, SuggestedStartLocation = PickerLocationId.MusicLibrary };
+            var picker = new FileOpenPicker(AppWindow.Id)
+            {
+                Title = replace ? Strings.OpenAsNewPlaylist : Strings.AddToPlaylist,
+                CommitButtonText = replace ? Strings.Open : Strings.Add,
+                SuggestedStartLocation = PickerLocationId.MusicLibrary,
+            };
             picker.FileTypeChoices.Add(Strings.MusicFiles, [.. Track.Formats]);
             if (await _library.RecentFolderAsync() is { } folder) picker.SuggestedFolder = folder;
             var files = await picker.PickMultipleFilesAsync();
-            if (files.Count > 0) await AddAsync(files.Select(f => f.Path));
+            if (files.Count == 0) return;
+            if (!replace) { await AddAsync(files.Select(f => f.Path)); return; }
+            ShowNotice(Strings.Opening);
+            int count = await _library.OpenAsync(files.Select(f => f.Path), false, Playlist.Refill);
+            ShowNotice(count > 0 ? Strings.PlaylistMade(count) : Strings.NothingAdded);
         }
         catch (Exception ex)
         {
@@ -491,7 +503,11 @@ public sealed partial class MainWindow : Window
     // 함께 연 파일을 모으는 시간은 켜질 때부터 세므로 대개 창을 만드는 동안 지나간다
     private async Task OpenFirstAsync()
     {
-        _opening.AddRange(SingleInstance.Listen(files => DispatcherQueue.TryEnqueue(() => Open(files))));
+        foreach (var request in SingleInstance.Listen(request => DispatcherQueue.TryEnqueue(() => Receive(request))))
+        {
+            if (request.Add) AddRequested(request.Files);
+            else _opening.AddRange(request.Files);
+        }
         // 곡 정보가 저장되어 있으면 창이 나오기 전에 목록을 다 채운다. 없으면 음악 파일을 읽어야 하므로 창과 연 곡이 먼저다
         if (_library.Ready) await _library.RestoreAsync(_opening.Count > 0);
         while (_opening.Count > 0 && Gather - SingleInstance.Quiet is var left && left > TimeSpan.Zero) await Task.Delay(left);
@@ -504,17 +520,27 @@ public sealed partial class MainWindow : Window
         if (_opening.Count == 0) return;
         string[] files = [.. _opening];
         _opening.Clear();
-        await _library.AddAsync(files, true);
+        if (_settings.OpenReplaces) await _library.OpenAsync(files, true, Playlist.Refill);
+        else await _library.AddAsync(files, true);
     }
 
     // 여러 곡을 골라 열면 한 곡씩 따로 들어오므로, 잠깐 모았다가 한꺼번에 넣고 첫 곡부터 재생한다
-    private void Open(string[] files)
+    private void Receive(SingleInstance.Request request)
     {
+        if (request.Add) { AddRequested(request.Files); return; }
         GlassWindow.BringToFront(this);
-        if (files.Length == 0) return;
-        _opening.AddRange(files);
+        if (request.Files.Length == 0) return;
+        _opening.AddRange(request.Files);
         _openTimer.Stop();
         _openTimer.Start();
+    }
+
+    // 우클릭 메뉴의 'CMP 재생목록에 추가'. 듣던 곡도, 앞에 있는 창도 그대로 둔다. 켜지는 중이면 지난 목록 뒤에 넣는다
+    private async void AddRequested(string[] files)
+    {
+        await _restored.Task;
+        try { await AddAsync(files); }
+        catch (Exception ex) { ShowNotice(Strings.CannotAdd(Reasons.Of(ex))); }
     }
 
     private void ShowNotice(string text)

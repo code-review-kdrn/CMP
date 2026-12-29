@@ -49,6 +49,10 @@ public sealed class AppSettings : INotifyPropertyChanged
     /// <summary>정렬 기준과 방향. <see cref="Library.PlaylistOrder"/>의 Id. 바꾸거나 재정렬 버튼을 누를 때만 정렬하고, 그 밖에는 직접 바꾼 순서를 그대로 둔다.</summary>
     public int SortBy { get; set => Set(ref field, value); } = Library.PlaylistOrder.ByArtist;
     public int SortDirection { get; set => Set(ref field, value); } = Library.PlaylistOrder.Ascending;
+    /// <summary>한 곡만 추가하거나 열면 같은 폴더에서 번호가 이어지는 곡도 함께 넣는다. <see cref="Library.NumberedFiles"/> 참고.</summary>
+    public bool AddNumbered { get; set => Set(ref field, value); }
+    /// <summary>파일을 열면 목록을 비우고 연 곡으로 새로 채운다. 끌어다 놓거나 우클릭 메뉴의 '재생목록에 추가'로 넣은 곡은 언제나 더하기만 한다.</summary>
+    public bool OpenReplaces { get; set => Set(ref field, value); }
 
     // 창
     public bool AlwaysOnTop { get; set => Set(ref field, value); }
@@ -126,7 +130,7 @@ public sealed class AppSettings : INotifyPropertyChanged
     internal static string CopyPath => FilePath + ".bak";
     private static string OldFilePath => PathOf("settings.json", "MusicPlayerPC");      // 1.0.42까지 쓰던 곳
 
-    /// <summary>프로그램이 저장하는 파일이 있을 곳.</summary>
+    /// <summary>프로그램이 저장하는 파일이 있을 곳. 제거할 때 설치 파일(tools/setup.iss)이 이 폴더의 .json과 그 사본만 지우므로, 다른 이름을 쓰면 거기도 고친다.</summary>
     internal static string PathOf(string file, string folder = "CMP") => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), folder, file);
 

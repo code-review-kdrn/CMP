@@ -128,7 +128,7 @@ public sealed class Player
     public event Action? ExclusiveChanged;
     /// <summary>파일이 없다고 표시해 둔 곡이 재생됨.</summary>
     public event Action? Returned;
-    /// <summary>곡이 목록에 들어옴 (처음 들어온 곡의 순서).</summary>
+    /// <summary>곡이 목록에 들어옴 (화면에 보여줄 곡의 순서).</summary>
     public event Action<int>? TracksAdded;
 
     // ------------------------------------------------------------ 목록
@@ -140,6 +140,15 @@ public sealed class Player
         for (int i = 0; i < tracks.Count; i++) Tracks.Insert(at + i, tracks[i]);
         if (Current is null && choose >= 0) SetCurrent(at + choose, false);
         TracksAdded?.Invoke(at);
+    }
+
+    /// <summary>목록에 있는 곡의 바로 앞과 뒤에 차례로 넣는다. 재생에는 영향이 없다.</summary>
+    public void Surround(Track track, IReadOnlyList<Track> before, IReadOnlyList<Track> after)
+    {
+        int at = Tracks.IndexOf(track);
+        for (int i = 0; i < after.Count; i++) Tracks.Insert(at + 1 + i, after[i]);
+        for (int i = 0; i < before.Count; i++) Tracks.Insert(at + i, before[i]);
+        TracksAdded?.Invoke(at + before.Count);
     }
 
     /// <summary>목록에서 뺀다. 재생 중인 곡을 빼면 예약한 곡이나 그다음 곡으로 넘어가고, 다음 곡이 없으면 멈춘다.</summary>
@@ -164,7 +173,8 @@ public sealed class Player
     }
 
     /// <summary>목록을 통째로 바꾼다. 지금 곡이 새 목록에도 있으면 그대로 이어지고, 없으면 새 목록의 첫 곡으로 넘어간다.</summary>
-    public void Replace(IReadOnlyList<Track> tracks)
+    /// <param name="play">true면 듣던 곡과 상관없이 첫 곡을 처음부터 재생한다.</param>
+    public void Replace(IReadOnlyList<Track> tracks, bool play = false)
     {
         var staying = tracks.ToHashSet();
         _shuffled.IntersectWith(staying);
@@ -175,6 +185,7 @@ public sealed class Player
         Tracks.Clear();
         foreach (var track in tracks) Tracks.Add(track);
 
+        if (play && tracks.Count > 0) { Play(0); return; }
         if (Current is not null && staying.Contains(Current)) return;
         if (IsPlaying && tracks.Count > 0) Play(Usable(0, 1));
         else Select(tracks.Count > 0 ? 0 : -1);

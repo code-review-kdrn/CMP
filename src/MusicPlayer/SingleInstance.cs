@@ -12,6 +12,11 @@ namespace MusicPlayer;
 /// </summary>
 public static class SingleInstance
 {
+    /// <summary>나중에 실행된 쪽이 넘기는 것.</summary>
+    /// <param name="Files">파일 없이 다시 실행한 것이면 비어 있다.</param>
+    /// <param name="Add">true면 재생하지 않고 재생목록에 더하기만 한다 (우클릭 메뉴의 'CMP 재생목록에 추가').</param>
+    public sealed record Request(string[] Files, bool Add);
+
 #if DEBUG
     private const string Name = "MusicPlayerPC.Dev";     // 설치한 플레이어가 켜져 있어도 개발 중인 빌드를 따로 열어 볼 수 있게
 #else
@@ -20,18 +25,18 @@ public static class SingleInstance
     private static readonly TimeSpan GiveUp = TimeSpan.FromSeconds(5);
     private static readonly string PipeName = $"{Name}.{Process.GetCurrentProcess().SessionId}";    // 로그인한 화면마다 따로
     private static readonly Lock s_lock = new();
-    private static readonly List<string[]> s_waiting = [];      // 창이 준비되기 전에 들어온 요청
+    private static readonly List<Request> s_waiting = [];      // 창이 준비되기 전에 들어온 요청
     private static Mutex? s_mutex;                              // 끝날 때까지 쥐고 있어야 한다
-    private static Action<string[]>? s_opened;
+    private static Action<Request>? s_opened;
     private static long s_received;                             // 마지막으로 요청이 들어온 시각
 
     /// <summary>마지막 파일 열기 요청이 들어온 뒤로 흐른 시간.</summary>
     public static TimeSpan Quiet => Stopwatch.GetElapsedTime(Volatile.Read(ref s_received));
 
     /// <summary>이 실행이 플레이어가 되어야 하면 true. 이미 켜진 플레이어에 파일을 넘겼으면 false.</summary>
-    public static bool Claim(string[] args)
+    public static bool Claim(string[] args, bool add)
     {
-        string[] files = [.. args.Where(a => a.Length > 0).Select(Path.GetFullPath)];    // 받는 쪽은 현재 폴더가 다르다
+        var request = new Request([.. args.Where(a => a.Length > 0).Select(Path.GetFullPath)], add);    // 받는 쪽은 현재 폴더가 다르다
         var clock = Stopwatch.StartNew();
         s_received = Stopwatch.GetTimestamp();
         do
@@ -39,33 +44,33 @@ public static class SingleInstance
             s_mutex = new Mutex(false, Name, out bool first);
             if (first)
             {
-                s_waiting.Add(files);
+                s_waiting.Add(request);
                 _ = Task.Run(ReceiveAsync);
                 return true;
             }
             s_mutex.Dispose();
             s_mutex = null;
-            if (Send(files)) return false;      // 실패하면 켜지는 중이거나 끝나는 중이니 다시 확인한다
+            if (Send(request)) return false;      // 실패하면 켜지는 중이거나 끝나는 중이니 다시 확인한다
         }
         while (clock.Elapsed < GiveUp);
-        s_waiting.Add(files);                   // 켜진 쪽이 응답하지 않으면 그냥 새로 연다
+        s_waiting.Add(request);                 // 켜진 쪽이 응답하지 않으면 그냥 새로 연다
         return true;
     }
 
-    /// <summary>파일 열기 요청을 받기 시작하고, 그동안 쌓인 파일을 모두 돌려준다.</summary>
-    /// <param name="opened">이제부터 들어오는, 열 파일. 파일 없이 다시 실행한 것이면 비어 있다. 아무 스레드에서나 불릴 수 있다.</param>
-    public static string[] Listen(Action<string[]> opened)
+    /// <summary>파일 열기 요청을 받기 시작하고, 그동안 쌓인 요청을 모두 돌려준다.</summary>
+    /// <param name="opened">이제부터 들어오는 요청. 아무 스레드에서나 불릴 수 있다.</param>
+    public static Request[] Listen(Action<Request> opened)
     {
         lock (s_lock)
         {
             s_opened = opened;
-            string[] files = [.. s_waiting.SelectMany(f => f)];
+            Request[] requests = [.. s_waiting];
             s_waiting.Clear();
-            return files;
+            return requests;
         }
     }
 
-    private static bool Send(string[] files)
+    private static bool Send(Request request)
     {
         try
         {
@@ -74,7 +79,7 @@ public static class SingleInstance
             pipe.Connect(300);
             if (!Me.Equals(pipe.GetAccessControl().GetOwner(typeof(SecurityIdentifier)))) return false;     // 다른 사용자가 같은 이름으로 만든 것
             AllowSetForegroundWindow(-1);       // 방금 클릭으로 실행된 쪽만 다른 창을 앞으로 보낼 권한을 줄 수 있다
-            JsonSerializer.Serialize(pipe, files);
+            JsonSerializer.Serialize(pipe, request);
             return true;
         }
         catch (Exception e) when (e is IOException or TimeoutException or UnauthorizedAccessException) { return false; }
@@ -109,12 +114,12 @@ public static class SingleInstance
                 using var pipe = NamedPipeServerStreamAcl.Create(PipeName, PipeDirection.In, 1, PipeTransmissionMode.Byte,
                     PipeOptions.Asynchronous, 0, 0, OnlyMe());
                 await pipe.WaitForConnectionAsync();
-                var files = await JsonSerializer.DeserializeAsync<string[]>(pipe) ?? [];
+                if (await JsonSerializer.DeserializeAsync<Request>(pipe) is not { Files: not null } request) continue;
                 Volatile.Write(ref s_received, Stopwatch.GetTimestamp());
                 lock (s_lock)
                 {
-                    if (s_opened is null) s_waiting.Add(files);
-                    else s_opened(files);
+                    if (s_opened is null) s_waiting.Add(request);
+                    else s_opened(request);
                 }
             }
             catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { await Task.Delay(100); }
