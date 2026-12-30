@@ -40,6 +40,8 @@ public sealed class OpusStream : OggStream
             if (head.Length < 21 + _channels) throw Broken();
             (streams, coupled) = (head[19], head[20]);
             mapping = head.Slice(21, _channels).ToArray();
+            // 채널의 순서는 1에만 정해져 있다. 255와 아직 정해지지 않은 것은 적힌 순서대로 낸다
+            if (head[18] == 1 && WindowsOrder(_channels) is { } order) mapping = [.. order.Select(i => mapping[i])];
         }
         else if (_channels > 2) throw Broken();
         _decoder = OpusCodecFactory.CreateMultiStreamDecoder(SampleRate, _channels, streams, coupled, mapping);

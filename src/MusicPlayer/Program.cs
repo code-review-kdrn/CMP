@@ -23,6 +23,7 @@ internal static class Program
             (args, add) = ExplorerMenu.Receive();
             if (args.Length == 0) return;
         }
+        else if (NormalRights.Restart()) return;
         // 이미 켜져 있으면 화면을 준비하기 전에 파일만 넘기고 바로 끝낸다
         if (!SingleInstance.Claim(args, add)) return;
         Settings = Task.Run(AppSettings.Load);

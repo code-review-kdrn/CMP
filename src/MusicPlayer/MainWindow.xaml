@@ -31,7 +31,7 @@
             <Button x:Name="MiniButton" Style="{StaticResource IconButton}" FontSize="15" Click="Mini_Click" />
             <ToggleButton x:Name="ListButton" Style="{StaticResource IconToggle}" Content="&#xE8FD;" IsChecked="True" Click="List_Click" ToolTipService.ToolTip="{x:Bind text:Strings.Playlist}" AutomationProperties.Name="{x:Bind text:Strings.Playlist}">
                 <FlyoutBase.AttachedFlyout>
-                    <!-- 납작한 창에서만 연다. 열려 있는 동안 재생목록을 이 안으로 옮겨 온다 (OpenListMenu) -->
+                    <!-- 납작하거나 좁은 창에서만 연다. 열려 있는 동안 재생목록을 이 안으로 옮겨 온다 (OpenListMenu) -->
                     <Flyout x:Name="ListMenu" ShouldConstrainToRootBounds="False" Opened="ListMenu_Opened" Closed="ListMenu_Closed">
                         <Flyout.FlyoutPresenterStyle>
                             <Style TargetType="FlyoutPresenter" BasedOn="{StaticResource DefaultFlyoutPresenterStyle}">

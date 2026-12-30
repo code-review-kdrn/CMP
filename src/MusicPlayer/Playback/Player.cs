@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
 using Microsoft.UI.Xaml;
 using MusicPlayer.Library;
 
@@ -6,11 +7,26 @@ namespace MusicPlayer.Playback;
 
 public enum RepeatMode { Off, All, One }
 
+/// <summary>순서를 통째로 바꿀 수 있는 곡 목록.</summary>
+internal sealed partial class TrackList : ObservableCollection<Track>
+{
+    /// <param name="order">지금 목록과 같은 곡들</param>
+    public void Reorder(IReadOnlyList<Track> order)
+    {
+        if (Items.SequenceEqual(order)) return;
+        CheckReentrancy();
+        for (int i = 0; i < order.Count; i++) Items[i] = order[i];
+        OnPropertyChanged(new("Item[]"));
+        OnCollectionChanged(new(NotifyCollectionChangedAction.Reset));
+    }
+}
+
 /// <summary>재생목록과 재생 상태. 목록이 비어 있을 수 있다.</summary>
 public sealed class Player
 {
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(50) };
     private readonly OutputDevices _devices = new();
+    private readonly TrackList _tracks = [];
     private AudioEngine? _engine;                       // 지금 곡의 소리. 아직 틀지 않았거나 여는 중이면 null
     private Task<AudioEngine>? _opening;                // 뒤에서 지금 곡을 여는 중. 다 열리면 그사이 바뀐 상태(재생, 위치, 음량)를 그대로 입힌다
     private CancellationTokenSource _cancel = new();    // _opening을 그만두게 한다
@@ -30,7 +46,7 @@ public sealed class Player
         _devices.Changed += () => { if (_engine is not null) _engine.FollowDevice(); else if (CancelOpening()) Load(); };
     }
 
-    public ObservableCollection<Track> Tracks { get; } = [];
+    public ObservableCollection<Track> Tracks => _tracks;
     /// <summary>지금 곡의 순서. 목록이 비어 있으면 -1.</summary>
     public int Index => Current is null ? -1 : Tracks.IndexOf(Current);
     /// <summary>지금 곡. 목록이 비어 있으면 null.</summary>
@@ -203,13 +219,9 @@ public sealed class Player
         void MoveOne(int from, int to) { if (from != to) Tracks.Move(from, to); }
     }
 
-    /// <summary>목록을 이 순서로 다시 늘어놓는다. 재생에는 영향이 없다.</summary>
+    /// <summary>목록을 이 순서로 다시 늘어놓는다. 재생에는 영향이 없다. 곡이 많아도 빠르게 한 번에 바꾸고 한 번만 알린다.</summary>
     /// <param name="order">지금 목록과 같은 곡들</param>
-    public void Reorder(IReadOnlyList<Track> order)
-    {
-        for (int i = 0; i < order.Count; i++)
-            if (Tracks[i] != order[i]) Tracks.Move(Tracks.IndexOf(order[i]), i);
-    }
+    public void Reorder(IReadOnlyList<Track> order) => _tracks.Reorder(order);
 
     /// <summary>지금 곡의 파일을 다시 읽었으니 화면에 다시 보이게 한다.</summary>
     public void Refresh() => TrackChanged?.Invoke();
@@ -461,11 +473,14 @@ public sealed class Player
         _opening = null;
         _engine = engine;
         engine.Volume = _volume;
+        var length = engine.CountedDuration ?? track.Duration;
+        if (track.Duration > TimeSpan.Zero) _start *= length / track.Duration;      // 틀린 길이로 그린 막대에서 고른 자리다
         engine.Ended += () => { if (engine == _engine) OnEnded(); };
         engine.Failed += e => { if (engine == _engine) { Select(Index); Failed?.Invoke(e); } };
         engine.Shared += e => { if (engine == _engine) Shared?.Invoke(e); };
         engine.ExclusiveChanged += on => { if (engine == _engine) IsExclusive = on && IsPlaying; };
         if (_start > TimeSpan.Zero) engine.Seek(_start);
+        track.SetDuration(length);      // 화면이 막대를 다시 그리므로 자리를 옮긴 다음에 한다
         Drive(engine, _fadeIn);
         if (track.IsMissing) { track.IsMissing = false; Returned?.Invoke(); }
     }

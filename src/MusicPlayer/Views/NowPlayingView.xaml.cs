@@ -149,7 +149,6 @@ public sealed partial class NowPlayingView : UserControl
         PlayButton.Width = PlayButton.Height = c ? 52 : 68;
         PlayButton.FontSize = c ? 28 : 36;
         LyricsArea.Visibility = c ? Visibility.Collapsed : Visibility.Visible;
-        VolumeColumn.MaxWidth = c ? 150 : 120;
         PlaceControls();
         PlaceArt();
     }
@@ -213,6 +212,11 @@ public sealed partial class NowPlayingView : UserControl
     {
         var t = _player.Current;
         bool renewed = t is not null && t == _shown.Track && t.Version != _shown.Version;
+        if (t != _shown.Track)
+        {
+            if (_shown.Track is not null) _shown.Track.PropertyChanged -= OnTrackChanged;
+            if (t is not null) t.PropertyChanged += OnTrackChanged;
+        }
         _shown = (t, t?.Version);
         if (!renewed)       // 파일을 다시 읽었을 뿐이면 재생하지 못한 까닭을 지우지 않는다
         {
@@ -227,11 +231,20 @@ public sealed partial class NowPlayingView : UserControl
         ShowLyrics(t);
     }
 
+    // 보여주고 있는 곡의 길이를 뒤에서 새로 세었다
+    private void OnTrackChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(Track.DurationText) || sender != _player.Current) return;
+        TotalText.Text = _player.Current!.DurationText;
+        ShowPosition();
+        ShowInfo(_player.Current);
+    }
+
     // 다 읽을 때까지 앞 곡의 정보를 두어, 같은 형식이 이어지면 깜빡이지 않는다
     private async void ShowInfo(Track? track)
     {
         int? version = track?.Version;
-        var info = track is null ? null : await Task.Run(() => TrackInfo.Read(track.FilePath));
+        var info = track is null ? null : await Task.Run(() => TrackInfo.Read(track.FilePath, track.Duration));
         if (track != _player.Current || track?.Version != version) return;       // 기다리는 사이 곡이 바뀌었거나 파일을 다시 읽었으면 버린다
         InfoText.Text = info?.Summary ?? "";
     }

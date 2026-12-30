@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
+using MusicPlayer.Localization;
 using MusicPlayer.Playback;
 using Windows.System;
 
@@ -130,7 +131,7 @@ public sealed class AppSettings : INotifyPropertyChanged
     internal static string CopyPath => FilePath + ".bak";
     private static string OldFilePath => PathOf("settings.json", "MusicPlayerPC");      // 1.0.42까지 쓰던 곳
 
-    /// <summary>프로그램이 저장하는 파일이 있을 곳. 제거할 때 설치 파일(tools/setup.iss)이 이 폴더의 .json과 그 사본만 지우므로, 다른 이름을 쓰면 거기도 고친다.</summary>
+    /// <summary>프로그램이 저장하는 파일이 있을 곳. 제거할 때 설치 파일(tools/setup.iss)이 이 폴더에서 CMP가 만드는 파일만 이름으로 골라 지우므로, 저장하는 파일이나 사본(.bak, .bad, .old, .new, .tmp)을 늘리면 거기(DeleteData)도 고친다.</summary>
     internal static string PathOf(string file, string folder = "CMP") => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), folder, file);
 
@@ -179,30 +180,71 @@ public sealed class AppSettings : INotifyPropertyChanged
         try
         {
             string json = File.ReadAllText(path);
-            var saved = JsonSerializer.Deserialize<AppSettings>(json);
+            var saved = FromJson(json);
             if (saved is not null) text = json;
             return saved;
         }
-        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException or JsonException) { return null; }
+        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return null; }
+    }
+
+    /// <summary>저장된 내용에서 설정을 만든다. 설정 파일도 백업도 이것으로 읽는다. 재생목록을 읽을 수 없으면 null.</summary>
+    internal static AppSettings? FromJson(string json)
+    {
+        try { return JsonSerializer.Deserialize<AppSettings>(json) is { } saved && saved.Repair() ? saved : null; }
+        catch (JsonException) { return null; }
+    }
+
+    // 적혀 있는데 쓸 수 없는 값을 바로잡는다. 값 하나 때문에 재생목록까지 버리지 않게, 재생목록을 읽을 수 없을 때만 false.
+    // null을 넣을 수 없는 속성이어도 파일에 null이라고 적혀 있으면 그대로 들어온다
+    private bool Repair()
+    {
+        if (Files is null || Files.Count > 0 && Files.TrueForAll(string.IsNullOrWhiteSpace)) return false;
+        Files.RemoveAll(string.IsNullOrWhiteSpace);
+        KeptMissing ??= [];
+        KeptMissing.RemoveAll(string.IsNullOrWhiteSpace);
+        if (OutputDevice is { Id: null } or { Name: null }) OutputDevice = null;
+
+        Transparency = Percent(Transparency);
+        TintStrength = Percent(TintStrength);
+        Dim = Percent(Dim);
+        Rim = Percent(Rim);
+        ListShare = Percent(ListShare);
+        Volume = Percent(Volume);
+        UnmutedVolume = Percent(UnmutedVolume);
+        return true;
+
+        static double Percent(double value) => Math.Clamp(value, 0, 100);
     }
 
     private static Task s_copying = Task.CompletedTask;
     private volatile string? _copied;       // 사본에 적었거나 적고 있는 내용
 
-    /// <summary>저장한다. UI 스레드에서만 부른다.</summary>
-    public void Save()
+    /// <summary>저장을 마쳤다. 저장하지 못했으면 그 까닭을 준다. 누가 저장했든 다시 해 보고 알리는 일은 한곳(<see cref="MainWindow"/>)에서 한다.</summary>
+    public event Action<Exception?>? SaveFinished;
+
+    /// <summary>저장한다. 저장하지 못했으면 파일을 그대로 두고 false. UI 스레드에서만 부른다.</summary>
+    public bool Save()
     {
-        if (_locked && !CanReplace()) return;
+        Exception? error = null;
+        try { WriteAll(); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ReasonException) { error = e; }
+        SaveFinished?.Invoke(error);
+        return error is null;
+    }
+
+    private void WriteAll()
+    {
+        if (_locked) CheckReplaceable();
         if (_damaged)
         {
             // 손상된 파일도 되살려 볼 수 있게 남긴다. 남길 수 없으면 덮어쓰지 않는다
             try { File.Copy(FilePath, FilePath + ".bad", true); }
             catch (FileNotFoundException) { }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return; }
             _damaged = false;
         }
         string text = JsonSerializer.Serialize(this);
-        if (!Write(FilePath, text) || text == _copied) return;
+        Replace(FilePath, text);
+        if (text == _copied) return;
         // 정전에도 둘 중 하나는 온전하게 사본은 디스크에 다 쓴 다음 바꾼다. 느린 디스크에서는 오래 걸리므로 뒤에서 한다
         _copied = text;
         s_copying = s_copying.ContinueWith(_ => { if (!Write(CopyPath, text, true)) _copied = null; }, TaskScheduler.Default);
@@ -212,31 +254,33 @@ public sealed class AppSettings : INotifyPropertyChanged
     internal static bool FinishCopy(int milliseconds = Timeout.Infinite) => s_copying.Wait(milliseconds);
 
     // 켤 때 열지 못한 파일에 아직 읽어 들이지 않은 내용이 있으면, 옛 내용이나 기본값으로 덮어쓰지 않고 다음에 켤 때 읽게 둔다
-    private bool CanReplace()
+    private void CheckReplaceable()
     {
-        try
-        {
-            if (Read(out string? text, out bool damaged) is not null && text != _text) return false;
-            (_locked, _text, _damaged) = (false, null, damaged);
-            return true;
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+        if (Read(out string? text, out bool damaged) is not null && text != _text) throw new ReasonException(() => Strings.SettingsUnread);
+        (_locked, _text, _damaged) = (false, null, damaged);
     }
 
     /// <summary>파일을 쓴다. 쓸 수 없으면 그대로 두고 false.</summary>
     /// <param name="flush">디스크에 다 쓸 때까지 기다린다.</param>
     internal static bool Write(string path, string text, bool flush = false)
     {
-        try
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            // 쓰는 도중에 꺼져도 설정과 재생목록을 잃지 않게, 다 쓴 다음 바꿔치기한다
-            string temp = path + ".tmp";
-            WriteBytes(temp, Encoding.UTF8.GetBytes(text), flush);
-            File.Move(temp, path, true);
-            return true;
-        }
+        try { Replace(path, text, flush); return true; }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+    }
+
+    // 쓰는 도중에 꺼져도 설정과 재생목록을 잃지 않게, 다 쓴 다음 바꿔치기한다
+    private static void Replace(string path, string text, bool flush = false)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        string temp = path + ".tmp";
+        WriteBytes(temp, Encoding.UTF8.GetBytes(text), flush);
+        try { File.Move(temp, path, true); }
+        catch (UnauthorizedAccessException) when (File.Exists(path))
+        {
+            // 다른 프로그램이 잡고 있는 파일을 바꿔치기해도 권한이 없다고 나온다. 직접 열어 보면 진짜 까닭이 나온다
+            File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None).Dispose();
+            throw;
+        }
     }
 
     internal static void WriteBytes(string path, byte[] data, bool flush)

@@ -82,7 +82,7 @@ public sealed class MusicLibrary(Player player, AppSettings settings, Dictionary
         bool refresh = false, notify = false;
         foreach (var (track, info) in changed)
         {
-            bool same = track.Info.IsSameFile(info!), read = track.Info.IsRead;     // 덜 읽었던 것을 채웠을 뿐이면 화면에 보이는 것은 그대로다
+            bool same = track.Info.IsSameFile(info!), read = track.Info.IsRead;     // 덜 읽었던 것을 채웠을 뿐이면 길이 말고는 화면에 보이는 것이 그대로다
             track.Renew(info!);
             if (same) continue;
             track.RenewThumbnail();
@@ -130,7 +130,7 @@ public sealed class MusicLibrary(Player player, AppSettings settings, Dictionary
                 if (info is null) return;
                 bool changed = !track.Info.IsSameFile(info), read = track.Info.IsRead;
                 if (!changed && !waited) return;        // 그사이 CheckAsync가 먼저 고쳤다
-                track.Renew(info);
+                track.Renew(info, waited);
                 track.RenewThumbnail();
                 if (changed && _restored) SaveSongs();
                 player.Refresh();
@@ -161,7 +161,7 @@ public sealed class MusicLibrary(Player player, AppSettings settings, Dictionary
     {
         var place = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         foreach (string file in settings.Files) place.TryAdd(file, place.Count);
-        player.Reorder([.. player.Tracks.OrderBy(t => place.GetValueOrDefault(t.FilePath, int.MaxValue))]);
+        player.Reorder(player.Tracks.OrderBy(t => place.GetValueOrDefault(t.FilePath, int.MaxValue)).ToList());
         RememberCurrent();
         // 불러오는 동안 미뤄 둔 저장. 지난 목록에 있던 곡을 연 것뿐이면 저장할 것이 없다
         if (early.Any(t => !place.ContainsKey(t.FilePath) || !player.Tracks.Contains(t))) Save();

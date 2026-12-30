@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using NAudio.CoreAudioApi;
 using NAudio.Wave;
+using NAudio.Wave.SampleProviders;
 
 namespace MusicPlayer.Playback;
 
@@ -19,7 +20,9 @@ internal sealed class SharedOutput : IOutput
         _output = new WasapiOut(device, AudioClientShareMode.Shared, true, LatencyMs);
         try
         {
-            _output.Init(source);
+            // 채널이 셋 이상이면 스피커의 자리를 적지 않은 형식을 Windows가 받지 않는다
+            if (source.WaveFormat.Channels > 2) _output.Init(new WithSpeakers(source));
+            else _output.Init(source);
             _stream = _output.AudioStreamVolume;
             _output.PlaybackStopped += (_, e) => Stopped?.Invoke(this, e.Exception);
         }
@@ -54,4 +57,13 @@ internal sealed class SharedOutput : IOutput
     public void Pause() => _output.Pause();
     public void WaitQuiet() { }         // 크기가 0이 된 것이 바로 들린다
     public void Dispose() => _output.Dispose();
+
+    // 샘플은 그대로 넘기고 형식에 스피커의 자리만 적는다
+    private sealed class WithSpeakers(ISampleProvider source) : IWaveProvider
+    {
+        private readonly SampleToWaveProvider _bytes = new(source);
+
+        public WaveFormat WaveFormat { get; } = ExclusiveFormat.Shared(source.WaveFormat);
+        public int Read(byte[] buffer, int offset, int count) => _bytes.Read(buffer, offset, count);
+    }
 }

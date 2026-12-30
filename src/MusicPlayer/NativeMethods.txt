@@ -42,3 +42,10 @@ WindowFromPoint
 GetAncestor
 ScreenToClient
 DeleteObject
+DuplicateTokenEx
+CreateProcessWithToken
+CreateEnvironmentBlock
+DestroyEnvironmentBlock
+GetCommandLine
+AllowSetForegroundWindow
+CloseHandle

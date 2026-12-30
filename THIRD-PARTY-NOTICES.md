@@ -8,12 +8,16 @@ The CMP setup file includes the following third-party work. The full license tex
 | --- | --- | --- | --- | --- |
 | [TagLib#](https://github.com/mono/taglib-sharp) | 2.3.0 | Reading song info, album art and lyrics | [LGPL 2.1](licenses/TagLibSharp-LGPL-2.1.txt) | © 2006-2007 Brian Nickel, © 2009-2020 Other contributors |
 | [NAudio](https://github.com/naudio/NAudio) (Core, Wasapi) | 2.2.1 | Audio playback | [MIT](licenses/NAudio.txt) | © 2020 Mark Heath |
-| [NVorbis](https://github.com/NVorbis/NVorbis) | 0.10.5 | OGG Vorbis decoding | [MIT](licenses/NVorbis.txt) | © 2020 Andrew Ward |
+| [NVorbis](https://github.com/NVorbis/NVorbis) | 0.10.5, modified | OGG Vorbis decoding | [MIT](licenses/NVorbis.txt) | © 2020 Andrew Ward |
 | [Concentus](https://github.com/lostromb/concentus) | 2.2.2 | Opus decoding | [BSD 3-Clause](licenses/Concentus.txt) | © Skype Limited, Xiph.Org Foundation, CSIRO, Microsoft Corporation, Jean-Marc Valin, Gregory Maxwell, Mark Borgerding, Timothy B. Terriberry, Logan Stromberg |
 | [Pretendard](https://github.com/orioncactus/pretendard) | | Interface font | [SIL OFL 1.1](licenses/Pretendard-OFL-1.1.txt) | © 2021 Kil Hyung-jin |
 | [.NET runtime](https://github.com/dotnet/runtime) | 10.0.16 | Running the app | [MIT](licenses/dotnet-runtime.txt), [third-party notices](licenses/dotnet-runtime-third-party.txt) | © .NET Foundation and Contributors |
 | [C#/WinRT](https://github.com/microsoft/CsWinRT) | 2.3.1 | Access to Windows features | [MIT](licenses/CsWinRT.txt) | © Microsoft Corporation |
 | [WebView2 SDK](https://aka.ms/webview) | 1.0.3719.77 | Comes with WinUI 3 | [BSD 3-Clause](licenses/WebView2.txt), [third-party notices](licenses/WebView2-third-party.txt) | © Microsoft Corporation |
+
+### NVorbis (MIT)
+
+CMP uses a modified copy of NVorbis 0.10.5 that fixes decoding of files with three or more channels. The source and the list of changes are in [src/NVorbis](https://github.com/code-review-kdrn/CMP/tree/main/src/NVorbis).
 
 ### TagLib# (LGPL 2.1)
 

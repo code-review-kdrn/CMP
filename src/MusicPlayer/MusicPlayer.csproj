@@ -5,7 +5,7 @@
     <TargetPlatformMinVersion>10.0.22000.0</TargetPlatformMinVersion>
     <RootNamespace>MusicPlayer</RootNamespace>
     <!-- tools/build-setup.ps1이 설치 파일을 만들 때마다 끝자리를 하나 올린다(1.0.99 다음은 1.1.0). 설치 파일 이름과 설정 창의 버전도 여기서 나온다 -->
-    <Version>1.0.64</Version>
+    <Version>1.0.65</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <!-- 탐색기의 연결 프로그램 목록에 보이는 이름 -->
     <AssemblyTitle>CMP</AssemblyTitle>
@@ -43,13 +43,15 @@
     <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="2.7.2" />
     <PackageReference Include="NAudio.Core" Version="2.2.1" />
     <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
-    <!-- Windows가 열지 못하는 OGG(Vorbis, Opus)용 디코더 -->
-    <PackageReference Include="NVorbis" Version="0.10.5" />
+    <!-- Windows가 열지 못하는 OGG(Opus)용 디코더. Vorbis는 고쳐 쓰는 NVorbis가 푼다 (../NVorbis) -->
     <PackageReference Include="Concentus" Version="2.2.2" />
     <!-- 윈도우 기능 선언을 빌드할 때 만들어 준다 (NativeMethods.txt). 배포되는 파일은 없다 -->
     <PackageReference Include="Microsoft.Windows.CsWin32" Version="0.3.382" PrivateAssets="all" />
     <PackageReference Include="TagLibSharp" Version="2.3.0" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.26100.*" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\NVorbis\NVorbis.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Content Include="Assets\**" CopyToOutputDirectory="PreserveNewest" />

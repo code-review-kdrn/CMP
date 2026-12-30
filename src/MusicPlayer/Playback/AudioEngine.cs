@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using MusicPlayer.Library;
 using NAudio.CoreAudioApi;
 using NAudio.Wave;
 
@@ -84,7 +85,7 @@ public sealed class AudioEngine : ISampleProvider, IDisposable
     private AudioEngine(string path, OutputChoice choice, Task after, CancellationToken cancel)
     {
         (_choice, _after) = (choice, after);
-        _reader = OggStream.IsOgg(path) ? OggStream.Open(path) : new MediaFoundationReader(path, new() { RequestFloatOutput = true });
+        _reader = SoundFile.Open(path);
         try
         {
             _source = _reader.ToSampleProvider();
@@ -175,6 +176,8 @@ public sealed class AudioEngine : ISampleProvider, IDisposable
 
     public WaveFormat WaveFormat => _source.WaveFormat;
     public TimeSpan Duration => _reader.TotalTime;
+    /// <summary>열면서 실제 소리로 센 길이. 파일에 적힌 길이를 그대로 쓰는 형식이면 null.</summary>
+    public TimeSpan? CountedDuration => _reader is FrameStream { IsCounted: true } ? Duration : null;
 
     /// <summary>0~1. 귀에 고르게 들리도록 제곱해서 적용한다.</summary>
     public double Volume { set => _volume = (float)(value * value); }

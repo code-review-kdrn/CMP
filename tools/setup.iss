@@ -24,6 +24,15 @@
 #define Exe "MusicPlayer.exe"
 ; 1.0.42까지 설치하던 폴더
 #define OldDir "{localappdata}\Programs\" + Id
+; 그 폴더에 설치하던 파일을 한 줄에 하나씩 읽어 지운다. [InstallDelete]와 [UninstallDelete]에서 쓴다.
+; old-files.txt는 1.0.0~1.0.42의 설치 파일에서 뽑은 목록이라 고칠 일이 없다. \로 끝나는 줄은 폴더이고, 안쪽 폴더가 먼저 나온다.
+; 전처리기는 #for를 한 번 돌리고 나면 뒤에 나오는 #sub를 읽지 못하므로, #for는 모든 #sub보다 뒤에 둔다
+#define OldFiles
+#define OldFile
+#sub DeleteOldFile
+  #expr OldFile = FileRead(OldFiles)
+Type: {#Copy(OldFile, Len(OldFile)) == "\" ? "dirifempty" : "files"}; Name: "{#OldDir}\{#RemoveBackslash(OldFile)}"; Check: HasOldDir
+#endsub
 
 [Setup]
 ; 이 값이 같아야 기존 설치를 알아보고 업데이트한다. 바꾸지 말 것
@@ -204,12 +213,6 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; Flags: unchecked
 ; 옛 이름의 바로가기가 새 이름과 나란히 남지 않게 한다
 Type: files; Name: "{autoprograms}\{#OldName}.lnk"
 Type: files; Name: "{autodesktop}\{#OldName}.lnk"; Tasks: desktopicon
-; 1.0.42까지 설치하던 폴더. 지금 폴더와 따로라서 제거해도 남으므로 업데이트할 때 지운다
-Type: filesandordirs; Name: "{#OldDir}"; Check: HasOldDir
-
-[UninstallDelete]
-; 업데이트할 때 쓰는 중이라 다 지우지 못했으면 제거할 때 지운다
-Type: filesandordirs; Name: "{#OldDir}"; Check: HasOldDir
 
 [Files]
 ; 설치 전 화면에 보여줄 글. 설치하지는 않는다. libraries.txt는 THIRD-PARTY-NOTICES.md와 같게 유지한다
@@ -279,6 +282,19 @@ Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.{#Ext}\shell\{#Id}
 #define Exts "mp3;flac;m4a;aac;wav;wma;ogg;opus;"
 #for {0; Len(Exts) > 0; 0} Associate
 
+[InstallDelete]
+; 1.0.42까지 설치하던 폴더. 지금 폴더와 따로라서 제거해도 남으므로 업데이트할 때 지운다.
+; 사용자가 넣어 둔 파일까지 지우지 않게, 그때까지의 버전이 설치한 파일만 이름으로 골라 지우고 폴더는 비었을 때만 지운다.
+#for {OldFiles = FileOpen(AddBackslash(SourcePath) + "old-files.txt"); !FileEof(OldFiles); 0} DeleteOldFile
+#expr FileClose(OldFiles)
+Type: dirifempty; Name: "{#OldDir}"; Check: HasOldDir
+
+[UninstallDelete]
+; 업데이트할 때 쓰는 중이라 다 지우지 못했으면 제거할 때 지운다
+#for {OldFiles = FileOpen(AddBackslash(SourcePath) + "old-files.txt"); !FileEof(OldFiles); 0} DeleteOldFile
+#expr FileClose(OldFiles)
+Type: dirifempty; Name: "{#OldDir}"; Check: HasOldDir
+
 [Run]
 ; 처음 설치할 때만. 윈도우 설정을 대신 조작하는 동안 플레이어가 앞을 가리지 않게 끝난 뒤에 켠다
 Filename: "{app}\{#Exe}"; Parameters: "--link-files"; Description: "{cm:LinkFiles}"; Flags: postinstall skipifsilent unchecked; Check: IsNewInstall
@@ -291,6 +307,7 @@ const
 var
   InstalledVersion: String;     // 이미 설치된 버전. 새로 설치하는 것이면 비어 있다
   InstalledDir: String;         // 이미 설치된 폴더. 새로 설치하거나 폴더가 없어졌으면 비어 있다
+  OldDirFound: Boolean;         // 1.0.42까지 설치하던 폴더에 CMP가 남아 있다
 
 function InitializeSetup(): Boolean;
 begin
@@ -310,10 +327,19 @@ begin
     Result := ExpandConstant('{localappdata}\Programs\{#Folder}');
 end;
 
-// 옛 폴더 안에 새로 설치하는 것이면 지우지 않는다
+// 옛 폴더에 CMP가 설치되어 있는지. 지우는 동안 답이 달라지지 않게 설치를 시작할 때 한 번만 본다 (CurStepChanged)
 function HasOldDir(): Boolean;
 begin
-  Result := Pos(Lowercase(ExpandConstant('{#OldDir}\')), Lowercase(ExpandConstant('{app}\'))) <> 1;
+  Result := OldDirFound;
+end;
+
+// 이름만 같은 다른 프로그램의 폴더이거나, 옛 폴더 안에 새로 설치하는 것이면 지우지 않는다
+function FindOldDir(): Boolean;
+var
+  Dir: String;
+begin
+  Dir := ExpandConstant('{#OldDir}\');
+  Result := FileExists(Dir + '{#Exe}') and FileExists(Dir + 'unins000.exe') and (Pos(Lowercase(Dir), Lowercase(ExpandConstant('{app}\'))) <> 1);
 end;
 
 function IsNewInstall(): Boolean;
@@ -502,15 +528,30 @@ end;
 // /ASK=1을 보고 체크박스가 있는 창(AskUninstall)을 대신 보여준다
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
+  if CurStep = ssInstall then OldDirFound := FindOldDir();
   if CurStep = ssPostInstall then
     RegWriteStringValue(HKCU, UninstallKey, 'UninstallString', '"' + ExpandConstant('{uninstallexe}') + '" /SILENT /ASK=1');
 end;
 
-// 설정, 재생목록, 곡 정보와 그 사본. 모두 AppSettings.PathOf가 정하는 폴더에 .json으로 저장된다.
-// 다른 프로그램이 같은 이름의 폴더를 쓸 수도 있으므로 CMP가 만든 파일만 지우고, 폴더는 비었을 때만 지운다
+// 설정, 재생목록, 곡 정보와 그 사본. 모두 AppSettings.PathOf가 정하는 폴더에 저장된다.
+// 다른 프로그램이 같은 이름의 폴더를 쓸 수도 있으므로 CMP가 만드는 파일만 이름으로 골라 지우고, 폴더는 비었을 때만 지운다.
+// .tmp와 .new는 쓰다가 만 것, .bak는 설정의 사본, .bad는 손상된 파일, .old는 백업을 가져오기 전의 파일 (AppSettings, SavedPlaylists, Backup)
 procedure DeleteData(Dir: String);
+var
+  Names: TStringList;
+  I: Integer;
 begin
-  DelTree(Dir + '\*.json*', False, True, False);
+  Names := TStringList.Create();
+  try
+    Names.CommaText := 'settings.json,settings.json.tmp,settings.json.bad,settings.json.new,settings.json.old,' +
+      'settings.json.bak,settings.json.bak.tmp,settings.json.bak.new,settings.json.bak.old,' +
+      'playlists.json,playlists.json.tmp,playlists.json.bad,playlists.json.new,playlists.json.old,' +
+      'songs.json,songs.json.tmp';
+    for I := 0 to Names.Count - 1 do
+      DeleteFile(Dir + '\' + Names[I]);
+  finally
+    Names.Free();
+  end;
   RemoveDir(Dir);
 end;
 

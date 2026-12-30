@@ -35,8 +35,9 @@ public sealed partial class BackupEditor : UserControl
         };
         picker.FileTypeChoices.Add(Strings.BackupFile, [Backup.Extension]);
         if (await picker.PickSaveFileAsync() is not { Path: var path }) return;
-        await Backup.ExportAsync(Item!.Settings, path);
-        ShowPopup(Strings.Exported, Path.GetFileName(path));
+        int? left = await Backup.ExportAsync(Item!.Settings, path);
+        string name = Path.GetFileName(path);
+        ShowPopup(Strings.Exported, left is { } count ? $"{name}\n{Strings.DamagedPlaylistsLeftOut(count)}" : name);
     }
 
     private async Task AskAsync()

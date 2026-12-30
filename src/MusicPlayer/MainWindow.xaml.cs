@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
@@ -27,7 +28,8 @@ public sealed partial class MainWindow : Window
     private const double ListGap = 36;          // 재생 화면과 재생목록 사이
     private const double MinPlayWidth = 440, MinListWidth = 200;    // 경계선을 끌어 줄일 수 있는 한계
     private const double CompactBelow = 480;    // 창 높이가 이보다 낮으면 납작한 레이아웃
-    private const double MenuHeight = 540, MinMenuHeight = 220, MenuGap = 12;     // 납작한 창에서 버튼에 붙여 여는 재생목록
+    private const double MenuHeight = 540, MinMenuHeight = 220, MenuGap = 12;     // 납작하거나 좁은 창에서 버튼에 붙여 여는 재생목록
+    private const double ListFitsFrom = 940;    // 창 폭이 이보다 좁으면 재생목록을 옆에 두지 않는다
     private const double CaptionButtons = 144;  // 오른쪽 위 최소화·최대화·닫기 자리
     private const double TitleButtonsWidth = 116;       // 납작한 창에서 그 왼쪽에 놓이는 설정, 창 바꾸기, 재생목록 버튼의 폭
     private const double TitleButtonsBottom = 42;       // 그 버튼들의 아래 끝
@@ -37,7 +39,7 @@ public sealed partial class MainWindow : Window
     private readonly Theme _theme;
     private readonly MusicLibrary _library;
     private readonly Command[] _commands;
-    private readonly DispatcherTimer _noticeTimer = new() { Interval = TimeSpan.FromSeconds(2.5) };
+    private readonly DispatcherTimer _noticeTimer = new();
     private readonly List<string> _opening = [];        // 탐색기에서 열었고 아직 목록에 넣지 않은 파일
     private readonly TaskCompletionSource _restored = new();        // 지난 목록을 다 불러왔다
     private static readonly TimeSpan Gather = TimeSpan.FromSeconds(0.25);      // 함께 연 파일이 더 들어오는지 기다리는 시간
@@ -46,13 +48,18 @@ public sealed partial class MainWindow : Window
     private SettingsWindow? _settingsWindow;
     private readonly HashSet<int> _sharedReasons = [];      // 독점 모드 대신 공유 모드로 재생한다고 이미 알린 이유
     private bool _compact;
-    private bool _listOpen;                     // 납작한 창에서 재생목록을 버튼에 붙여 열어 두었다
+    private bool _listFits;                     // 재생목록을 옆에 보여줄 만큼 넓고 높은 창이다
+    private bool _listOpen;                     // 그렇지 않은 창에서 재생목록을 버튼에 붙여 열어 두었다
     private bool _choosing;                     // 파일 선택 창이 떠 있다
     private bool _tabbing;                      // Tab으로 버튼 사이를 옮겨 다니는 중
     private WindowBounds? _full, _mini;         // 큰 창과 납작한 창을 서로 바꾸기 전의 자리. 바꾼 적이 없으면 null
     private WindowBounds _bounds = new(0, 0, 0, 0);     // 최대화·최소화하지 않았을 때의 크기와 위치
     private bool _maximized;
-    private readonly DispatcherTimer _saveTimer = new() { Interval = TimeSpan.FromSeconds(1) };
+    private readonly DispatcherTimer _saveTimer = new();
+    private static readonly TimeSpan SaveDelay = TimeSpan.FromSeconds(1), SlowRetry = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan SavePatience = TimeSpan.FromSeconds(5);        // 저장하지 못하는 것이 이만큼 이어지면 알린다
+    private Stopwatch? _saveFailing;            // 저장하지 못하기 시작한 뒤로 흐른 시간. 잘 저장되고 있으면 null
+    private bool _saveFailureShown;
 
     public MainWindow(AppSettings settings, Player player, Theme theme, MusicLibrary library)
     {
@@ -116,6 +123,7 @@ public sealed partial class MainWindow : Window
 
         // 컴퓨터를 끄거나 강제로 끝나도 남아 있게, 바뀌고 나서 잠시 뒤에 저장한다
         _saveTimer.Tick += (_, _) => SaveState();
+        settings.SaveFinished += OnSaveFinished;
         settings.PropertyChanged += (_, _) => SaveSoon();
         player.ModeChanged += SaveSoon;
         player.TrackChanged += SaveSoon;
@@ -124,11 +132,18 @@ public sealed partial class MainWindow : Window
 
         Closed += (_, _) =>
         {
-            SaveState();
+            settings.SaveFinished -= OnSaveFinished;        // 닫히는 창에는 알릴 수 없다
+            bool saved = SaveState();
             _settingsWindow?.Shutdown();
             NowPlaying.Stop();
             mediaKeys.Close();
             player.Close();
+            // 다른 프로그램이 잠깐 잡고 있는 것이면 기다려 주되, 종료를 오래 붙잡지는 않는다
+            for (int tries = 0; !saved && tries < 10; tries++)
+            {
+                Thread.Sleep(100);
+                saved = settings.Save();
+            }
             AppSettings.FinishCopy(1000);
             // 여기서 바로 끝낸다. 뒤에서 하던 일(새 버전 확인, 파일 확인 등)이 이 뒤에 끝나면 이미 없어진 화면을 고치려다 오류가 난다.
             // Environment.Exit는 쓰지 않는다. DLL까지 정리하고 끝나는데, 창을 닫는 중에는 WinUI의 메시지 큐가 아직 살아 있어 Windows 10에서 매번 오류가 난다
@@ -202,21 +217,43 @@ public sealed partial class MainWindow : Window
 
     // ------------------------------------------------------------ 상태 저장
 
-    private void SaveSoon()
+    private void SaveSoon() => SaveAfter(SaveDelay);
+
+    private void SaveAfter(TimeSpan delay)
     {
         _saveTimer.Stop();
+        _saveTimer.Interval = delay;
         _saveTimer.Start();
     }
 
-    // 다음 실행 때 그대로 이어지도록 지금 상태를 모두 적는다
-    private void SaveState()
+    // 저장하지 못했으면 될 때까지 다시 해 본다. 백신이나 백업 프로그램이 파일을 잡고 있는 것은 대개 잠깐이므로 한동안은 조용히 하고,
+    // 그래도 안 되면 까닭을 알린다. 다시 저장되기 전까지는 한 번만 알린다
+    private void OnSaveFinished(Exception? error)
+    {
+        if (error is null)
+        {
+            (_saveFailing, _saveFailureShown) = (null, false);
+            return;
+        }
+        _saveFailing ??= Stopwatch.StartNew();
+        bool lasting = _saveFailing.Elapsed >= SavePatience;
+        if (lasting && !_saveFailureShown && Presenter.State != OverlappedPresenterState.Minimized)     // 최소화했으면 창을 다시 열었을 때 알린다
+        {
+            _saveFailureShown = true;
+            ShowNotice(Strings.CannotSaveState(Reasons.Of(error)), 6);
+        }
+        SaveAfter(lasting ? SlowRetry : SaveDelay);
+    }
+
+    // 다음 실행 때 그대로 이어지도록 지금 상태를 모두 적는다. 저장하지 못했으면 false
+    private bool SaveState()
     {
         _settings.Shuffle = _player.Shuffle;
         _settings.Repeat = _player.Repeat;
         _settings.Window = new(_bounds.X, _bounds.Y, _bounds.Width, _bounds.Height, _maximized, _full, _mini);
         _library.RememberCurrent();
-        _settings.Save();
-        _saveTimer.Stop();      // 위에서 설정을 바꾸며 다시 켜진 것을 끈다
+        _saveTimer.Stop();      // 위에서 설정을 바꾸며 다시 켜진 것을 끈다. 저장하지 못하면 OnSaveFinished가 다시 켠다
+        return _settings.Save();
     }
 
     // ------------------------------------------------------------ 설정 반영
@@ -264,12 +301,12 @@ public sealed partial class MainWindow : Window
 
     private void List_Click(object sender, RoutedEventArgs e)
     {
-        if (_compact) OpenListMenu();
+        if (_listOpen || !_listFits) OpenListMenu();
         else _settings.ShowList = ListButton.IsChecked == true;
         UpdateLayoutMode();
     }
 
-    // 납작한 창에서는 재생목록을 버튼에 붙은 메뉴처럼 연다. 창 밖으로도 나오고, 다른 곳을 누르거나 곡을 고르면 닫힌다
+    // 납작하거나 좁은 창에서는 재생목록을 버튼에 붙은 메뉴처럼 연다. 창 밖으로도 나오고, 다른 곳을 누르거나 곡을 고르면 닫힌다
     private void OpenListMenu()
     {
         if (_listOpen) { ListMenu.Hide(); return; }
@@ -287,7 +324,14 @@ public sealed partial class MainWindow : Window
         double above = top + TitleButtonsBottom - ListButton.ActualHeight - MenuGap, below = screen - top - TitleButtonsBottom - MenuGap;
         bool up = below < MenuHeight && above > below;
         ListHost.Height = Math.Clamp(up ? above : below, MinMenuHeight, MenuHeight);
-        ListMenu.Placement = up ? FlyoutPlacementMode.TopEdgeAlignedRight : FlyoutPlacementMode.BottomEdgeAlignedRight;
+        // 버튼은 납작한 창에서는 오른쪽 끝에, 아니면 왼쪽 끝에 있다. 창 안쪽으로 열리게 한다
+        ListMenu.Placement = (up, _compact) switch
+        {
+            (true, true) => FlyoutPlacementMode.TopEdgeAlignedRight,
+            (true, false) => FlyoutPlacementMode.TopEdgeAlignedLeft,
+            (false, true) => FlyoutPlacementMode.BottomEdgeAlignedRight,
+            (false, false) => FlyoutPlacementMode.BottomEdgeAlignedLeft,
+        };
         ListMenu.ShowAt(ListButton);
     }
 
@@ -300,7 +344,7 @@ public sealed partial class MainWindow : Window
         Playlist.AsMenu = false;
         ListHost.Child = null;
         Body.Children.Insert(Body.Children.IndexOf(ListEdge), Playlist);
-        Playlist.ShowCurrent();      // 큰 창으로 바꾸면 지금 곡부터 보이게
+        Playlist.ShowCurrent();      // 옆에 보이는 창으로 바꾸면 지금 곡부터 보이게
         UpdateLayoutMode();
     }
 
@@ -324,11 +368,10 @@ public sealed partial class MainWindow : Window
         MiniButton.Content = GlassWindow.IsWindows11 ? (c ? "\uEE47" : "\uEE49") : (c ? "\uE2B4" : "\uE2B3");      // Windows 10 글꼴에는 앞의 둘이 없다
         MiniButton.SetLabel(c ? Strings.ToFullWindow : Strings.ToMiniWindow);
 
-        // 재생목록은 충분히 넓고 높은 창에서만 옆에 보인다. 납작한 창에서는 버튼을 누르면 열린다 (OpenListMenu)
-        bool fits = !c && w >= 940;
-        bool show = _settings.ShowList && fits;
-        ListButton.IsEnabled = c || fits;
-        ListButton.IsChecked = c ? _listOpen : _settings.ShowList;
+        // 재생목록은 충분히 넓고 높은 창에서만 옆에 보인다. 그렇지 않은 창에서는 버튼을 누르면 열린다 (OpenListMenu)
+        _listFits = !c && w >= ListFitsFrom;
+        bool show = _settings.ShowList && _listFits;
+        ListButton.IsChecked = _listFits ? _settings.ShowList : _listOpen;
         ListEdge.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
         if (!_listOpen) Playlist.Visibility = ListEdge.Visibility;
         double shared = w - Body.Padding.Left - Body.Padding.Right - ListGap;
@@ -453,7 +496,7 @@ public sealed partial class MainWindow : Window
     // 놓은 자리의 다음 곡. 맨 끝이면 null
     private Track? TrackAfter(Windows.Foundation.Point pixel)
     {
-        if (_compact || Playlist.Visibility != Visibility.Visible) return null;
+        if (!_listFits || Playlist.Visibility != Visibility.Visible) return null;
         if (Playlist.Find<ListView>() is not { Items.Count: > 0 } list || list.Find<ScrollViewer>() is not { } scroller) return null;
         if (PlaylistDrop.GapAt(list, scroller, FromPixel(pixel, list)) is not { } gap) return null;
         if (gap < list.Items.Count) return (Track)list.Items[gap];
@@ -543,11 +586,14 @@ public sealed partial class MainWindow : Window
         catch (Exception ex) { ShowNotice(Strings.CannotAdd(Reasons.Of(ex))); }
     }
 
-    private void ShowNotice(string text)
+    private void ShowNotice(string text) => ShowNotice(text, 2.5);
+
+    private void ShowNotice(string text, double seconds)
     {
         NoticeText.Text = text;
         Notice.Show();
         _noticeTimer.Stop();
+        _noticeTimer.Interval = TimeSpan.FromSeconds(seconds);
         _noticeTimer.Start();
     }
 

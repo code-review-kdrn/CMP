@@ -18,16 +18,26 @@ public static class SavedPlaylists
     public static List<SavedPlaylist> Load()
     {
         if (!File.Exists(FilePath)) return [];
-        string text = File.ReadAllText(FilePath);
-        try
-        {
-            if (JsonSerializer.Deserialize<Content>(text)?.Playlists is { } saved) return [.. saved.OfType<SavedPlaylist>().Where(p => p is { Name: not null, Files: not null })];
-        }
-        catch (JsonException) { }
-        File.Copy(FilePath, FilePath + ".bad", true);       // 깨진 파일은 새로 저장해도 되살려 볼 수 있게 남긴다
-        return [];
+        var playlists = FromJson(File.ReadAllText(FilePath), out bool damaged);
+        if (damaged) File.Copy(FilePath, FilePath + ".bad", true);      // 깨진 파일은 새로 저장해도 되살려 볼 수 있게 남긴다
+        return playlists;
     }
 
     /// <summary>모두 저장한다. 쓸 수 없으면 false.</summary>
-    public static bool Save(List<SavedPlaylist> playlists) => AppSettings.Write(FilePath, JsonSerializer.Serialize(new Content([.. playlists])));
+    public static bool Save(List<SavedPlaylist> playlists) => AppSettings.Write(FilePath, ToJson(playlists));
+
+    internal static string ToJson(List<SavedPlaylist> playlists) => JsonSerializer.Serialize(new Content([.. playlists]));
+
+    /// <summary>저장된 내용에서 재생목록을 읽는다. 저장된 파일도 백업도 이것으로 읽는다.</summary>
+    /// <param name="damaged">쓸 수 없는 것이 섞여 있다. 그러면 쓸 수 있는 것만 돌려준다. 곡이 하나도 남지 않은 재생목록은 빼고, 처음부터 비어 있던 것은 그대로 둔다.</param>
+    internal static List<SavedPlaylist> FromJson(string json, out bool damaged)
+    {
+        List<SavedPlaylist?>? saved = null;
+        try { saved = JsonSerializer.Deserialize<Content>(json)?.Playlists; }
+        catch (JsonException) { }
+        damaged = saved is null || saved.Exists(p => p is not { Name: not null, Files: not null } || p.Files.Exists(string.IsNullOrWhiteSpace));
+        return [.. (saved ?? []).OfType<SavedPlaylist>().Where(p => p is { Name: not null, Files: not null })
+            .Where(p => p.Files.Count == 0 || !p.Files.TrueForAll(string.IsNullOrWhiteSpace))
+            .Select(p => p with { Files = [.. p.Files.Where(f => !string.IsNullOrWhiteSpace(f))] })];
+    }
 }

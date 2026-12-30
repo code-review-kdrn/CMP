@@ -3,16 +3,14 @@ using Windows.Foundation;
 using Windows.Win32;
 using Windows.Win32.Foundation;
 using Windows.Win32.Graphics.Gdi;
-using Windows.Win32.Security;
-using Windows.Win32.System.Threading;
 using Windows.Win32.UI.Shell;
 using Windows.Win32.UI.WindowsAndMessaging;
 
 namespace MusicPlayer.Windowing;
 
 /// <summary>
-/// 관리자 권한으로 켰을 때 탐색기에서 끌어온 파일을 받는다. Windows는 권한이 낮은 프로그램이 높은 프로그램의 OLE 드롭 대상을 부르지 못하게 막는다.
-/// 그래서 WinUI의 끌어다 놓기는 쓸 수 없고, 메시지로 오는 예전 방식(WM_DROPFILES)을 연다.
+/// 관리자 권한으로 켰을 때 탐색기에서 끌어온 파일을 받는다. 이때는 WinUI의 끌어다 놓기가 되지 않는다. 권한이 낮은 탐색기에서 오는 것은 Windows도 막는다.
+/// 그래서 메시지로 오는 예전 방식(WM_DROPFILES)을 연다.
 /// 이 방식은 놓은 다음에만 알려 주므로, 끄는 중인 것은 마우스 커서를 보고 알아낸다.
 /// </summary>
 internal static class FileDrop
@@ -31,8 +29,8 @@ internal static class FileDrop
     private static HCURSOR s_cursor;        // 마지막으로 살펴본 커서와, 그것이 놓을 수 있다는 커서인지
     private static bool s_accepts;
 
-    /// <summary>탐색기보다 높은 권한으로 켜졌는지. UAC를 끈 PC처럼 탐색기도 관리자 권한이면 WinUI의 끌어다 놓기가 된다.</summary>
-    public static bool Needed { get; } = Environment.IsPrivilegedProcess && !IsShellElevated();
+    /// <summary>관리자 권한으로 켜졌는지. 대개는 <see cref="NormalRights"/>가 일반 권한으로 다시 켜므로, 그러지 못한 때다. WinUI의 끌어다 놓기는 UAC를 꺼 탐색기도 관리자 권한일 때조차 되지 않는다.</summary>
+    public static bool Needed => Environment.IsPrivilegedProcess;
 
     /// <summary>창에 놓은 파일을 받기 시작한다. 자리는 모두 창 안의 화면 픽셀이다.</summary>
     /// <param name="dragging">창 위에서 파일을 끄는 동안의 자리. 놓지 않고 나가거나 그만두면 null</param>
@@ -110,19 +108,5 @@ internal static class FileDrop
         PInvoke.DeleteObject((HGDIOBJ)(nint)icon.hbmColor.Value);
         s_cursor = cursor;
         return s_accepts = icon.wResID > 1 && Path.GetFileName(icon.szModName.ToString()).Equals("ole32.dll", StringComparison.OrdinalIgnoreCase);
-    }
-
-    private static unsafe bool IsShellElevated()
-    {
-        uint id;
-        if (PInvoke.GetWindowThreadProcessId(PInvoke.GetShellWindow(), &id) == 0) return false;
-        using var process = PInvoke.OpenProcess_SafeHandle(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, false, id);
-        if (process.IsInvalid || !PInvoke.OpenProcessToken(process, TOKEN_ACCESS_MASK.TOKEN_QUERY, out var token)) return false;
-        using (token)
-        {
-            TOKEN_ELEVATION elevation;
-            return PInvoke.GetTokenInformation(token, TOKEN_INFORMATION_CLASS.TokenElevation, &elevation, (uint)sizeof(TOKEN_ELEVATION), out _)
-                && elevation.TokenIsElevated != 0;
-        }
     }
 }

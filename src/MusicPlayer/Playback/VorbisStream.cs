@@ -1,6 +1,5 @@
 using NVorbis;
 using NVorbis.Contracts;
-using IPacketProvider = NVorbis.Contracts.IPacketProvider;
 
 namespace MusicPlayer.Playback;
 
@@ -12,6 +11,7 @@ public sealed class VorbisStream : OggStream
     private readonly OggFile _file;
     private readonly Packets _packets;
     private readonly StreamDecoder _decoder;
+    private readonly byte[]? _order;
     private readonly float[] _discard = new float[4096];
 
     public VorbisStream(OggFile file)
@@ -21,6 +21,7 @@ public sealed class VorbisStream : OggStream
         _decoder = new StreamDecoder(_packets);     // 머리말 패킷 세 개를 읽는다
         file.BeginData();
         _decoder.SeekTo(0);
+        _order = WindowsOrder(_decoder.Channels);
         SetFormat(_decoder.SampleRate, _decoder.Channels, file.FindEnd() - _packets.FirstGranule);
     }
 
@@ -36,7 +37,18 @@ public sealed class VorbisStream : OggStream
         }
     }
 
-    protected override int ReadSamples(Span<float> samples) => _decoder.Read(samples, 0, samples.Length);
+    protected override int ReadSamples(Span<float> samples)
+    {
+        int read = _decoder.Read(samples, 0, samples.Length);
+        if (_order is null) return read;
+        Span<float> frame = stackalloc float[_order.Length];
+        for (var left = samples[..read]; left.Length > 0; left = left[frame.Length..])
+        {
+            left[..frame.Length].CopyTo(frame);
+            for (int c = 0; c < frame.Length; c++) left[c] = frame[_order[c]];
+        }
+        return read;
+    }
 
     protected override void Dispose(bool disposing)
     {

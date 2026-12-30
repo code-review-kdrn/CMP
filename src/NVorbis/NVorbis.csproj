@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- NVorbis 0.10.5에서 푸는 데 필요한 것만 가져와 3채널 이상의 오류를 고쳤다 (README.md) -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Company>Andrew Ward</Company>
+    <Copyright>Copyright © 2020 Andrew Ward</Copyright>
+    <!-- 0.10.5.0과 구별되게 끝자리를 올렸다 -->
+    <AssemblyVersion>0.10.5.0</AssemblyVersion>
+    <FileVersion>0.10.5.1</FileVersion>
+    <InformationalVersion>0.10.5 (CMP)</InformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <!-- 가져온 소스는 고칠 곳만 고치므로 문체에 대한 경고는 보지 않는다 -->
+    <EnableNETAnalyzers>false</EnableNETAnalyzers>
+    <Platforms>AnyCPU;x64</Platforms>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+</Project>

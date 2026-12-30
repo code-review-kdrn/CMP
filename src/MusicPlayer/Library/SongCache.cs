@@ -23,7 +23,8 @@ public static class SongCache
         var songs = new Dictionary<string, SongInfo>(StringComparer.OrdinalIgnoreCase);
         try
         {
-            if (JsonSerializer.Deserialize<Content>(File.ReadAllText(FilePath)) is { Version: Version, Songs: { } saved })
+            if (JsonSerializer.Deserialize<Content>(File.ReadAllText(FilePath)) is { Version: Version, Songs: { } saved }
+                && saved.TrueForAll(s => s is { Path: not null, Title: not null }))
                 foreach (var song in saved) songs[song.Path] = song;
         }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException or ArgumentException) { songs.Clear(); }

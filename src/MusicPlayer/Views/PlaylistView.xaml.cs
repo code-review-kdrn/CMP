@@ -521,8 +521,12 @@ public sealed partial class PlaylistView : UserControl
     {
         _infoTimer.Stop();
         if (_hovered is not { DataContext: Track track } row) return;
-        // 업데이트하고 처음 켰으면 앨범을 아직 읽지 않은 곡일 수 있다
-        var (info, song) = await Task.Run(() => (TrackInfo.Read(track.FilePath), track.Info.Number is null ? SongInfo.Read(track.FilePath) ?? track.Info : track.Info));
+        var (info, song) = await Task.Run(() =>
+        {
+            // 업데이트하고 처음 켰으면 앨범이나 정확한 길이를 아직 읽지 않은 곡일 수 있다
+            var song = track.Info.IsPartial ? SongInfo.Read(track.FilePath) ?? track.Info : track.Info;
+            return (TrackInfo.Read(track.FilePath, song.Duration), song);
+        });
         if (_hovered != row || row.DataContext != track) return;        // 읽는 사이 다른 곳으로 옮김
         _info.Content = InfoContent(song, info);
         ToolTipService.SetToolTip(row, _info);      // 줄에 붙이지 않고 열면 앱이 죽는다

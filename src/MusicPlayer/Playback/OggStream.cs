@@ -41,6 +41,20 @@ public abstract class OggStream : WaveStream
 
     protected static ReasonException Broken() => new(() => Strings.UnsupportedFile);
 
+    /// <summary>
+    /// Vorbis와 Opus의 채널 순서(왼쪽, 중앙, 오른쪽, …, 저음)를 Windows의 순서(왼쪽, 오른쪽, 중앙, 저음, 뒤, 옆)로 바꾸는 표.
+    /// 각 자리에 놓을 채널의 번호이고, 순서가 같거나(1, 2, 4채널) 정해지지 않았으면(9채널부터) null.
+    /// </summary>
+    protected static byte[]? WindowsOrder(int channels) => channels switch
+    {
+        3 => [0, 2, 1],
+        5 => [0, 2, 1, 3, 4],
+        6 => [0, 2, 1, 5, 3, 4],
+        7 => [0, 2, 1, 6, 5, 3, 4],         // 뒤 가운데, 옆 왼쪽, 옆 오른쪽
+        8 => [0, 2, 1, 7, 5, 6, 3, 4],      // 뒤 왼쪽, 뒤 오른쪽, 옆 왼쪽, 옆 오른쪽
+        _ => null,
+    };
+
     protected void SetFormat(int sampleRate, int channels, long frames)
     {
         _format = WaveFormat.CreateIeeeFloatWaveFormat(sampleRate, channels);

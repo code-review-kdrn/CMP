@@ -1,6 +1,8 @@
 using System.IO.Compression;
+using System.Text;
 using System.Text.Json;
 using Microsoft.Windows.AppLifecycle;
+using MusicPlayer.Library;
 using MusicPlayer.Localization;
 
 namespace MusicPlayer.Settings;
@@ -26,14 +28,25 @@ public static class Backup
 
     // ------------------------------------------------------------ 내보내기
 
-    /// <summary>지금 설정과 저장된 재생목록을 파일로 만든다. UI 스레드에서 부른다.</summary>
-    public static Task ExportAsync(AppSettings settings, string path)
+    /// <summary>
+    /// 지금 설정과 저장된 재생목록을 파일로 만든다. UI 스레드에서 부른다.
+    /// 저장된 재생목록 파일이 손상됐으면, 가져올 수 없는 백업이 되지 않게 읽을 수 있는 재생목록만 넣고 몇 개인지 돌려준다. 온전하면 null.
+    /// </summary>
+    public static Task<int?> ExportAsync(AppSettings settings, string path)
     {
         var files = new Dictionary<string, byte[]?> { [SettingsFile] = JsonSerializer.SerializeToUtf8Bytes(settings) };
         return Task.Run(() =>
         {
             string playlists = AppSettings.PathOf(PlaylistsFile);
-            if (File.Exists(playlists)) files[PlaylistsFile] = File.ReadAllBytes(playlists);
+            int? left = null;
+            if (File.Exists(playlists))
+            {
+                byte[] data = File.ReadAllBytes(playlists);
+                var usable = SavedPlaylists.FromJson(Text(data), out bool damaged);
+                if (damaged) left = usable.Count;
+                // 하나도 없으면 넣지 않는다. 그러면 가져오는 쪽의 재생목록을 지우지 않는다
+                if (left != 0) files[PlaylistsFile] = damaged ? Encoding.UTF8.GetBytes(SavedPlaylists.ToJson(usable)) : data;
+            }
             // 쓰다가 실패해도 같은 이름의 지난 백업을 잃지 않게, 다 쓴 다음 바꿔치기한다
             string temp = path + ".tmp";
             try
@@ -41,6 +54,7 @@ public static class Backup
                 using (var zip = new GZipStream(File.Create(temp), CompressionLevel.Optimal))
                     JsonSerializer.Serialize(zip, new Content(Kind, Version, files));
                 File.Move(temp, path, true);
+                return left;
             }
             catch
             {
@@ -66,9 +80,15 @@ public static class Backup
             if (header.Version > Version) throw new ReasonException(() => Strings.NewerBackup);
             // 정해진 이름만 꺼내므로 다른 곳에 파일이 풀리지 않는다
             var files = JsonSerializer.Deserialize<Content>(json)?.Files;
-            if (files?.GetValueOrDefault(SettingsFile) is not { } settings || JsonSerializer.Deserialize<AppSettings>(settings) is null)
+            if (files?.GetValueOrDefault(SettingsFile) is not { } settings || AppSettings.FromJson(Text(settings)) is null)
                 throw new InvalidDataException();
-            return new Saved(settings, files.GetValueOrDefault(PlaylistsFile));
+            var playlists = files.GetValueOrDefault(PlaylistsFile);
+            if (playlists is not null)
+            {
+                SavedPlaylists.FromJson(Text(playlists), out bool damaged);
+                if (damaged) throw new InvalidDataException();
+            }
+            return new Saved(settings, playlists);
         }
         catch (Exception e) when (e is InvalidDataException or JsonException) { throw new ReasonException(() => Strings.NotBackup, e); }
     });
@@ -118,6 +138,13 @@ public static class Backup
         try { AppInstance.Restart(""); }
         catch (Exception e) { error = e; }
         throw new ReasonException(() => Strings.CannotRestart, error);
+    }
+
+    // 저장된 파일을 읽을 때(File.ReadAllText)와 똑같이 글자로 바꾼다
+    private static string Text(byte[] data)
+    {
+        using var reader = new StreamReader(new MemoryStream(data));
+        return reader.ReadToEnd();
     }
 
     private static void Try(Action action)

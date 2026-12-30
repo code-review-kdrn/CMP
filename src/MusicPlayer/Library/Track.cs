@@ -28,14 +28,27 @@ public sealed partial class Track(SongInfo info) : INotifyPropertyChanged
     public string DurationText => Format(Duration);
 
     /// <summary>파일이 바뀌어 다시 읽은 정보로 고친다.</summary>
-    public void Renew(SongInfo info)
+    /// <param name="all">파일이 그대로여도 앨범아트와 가사까지 다시 읽게 한다.</param>
+    public void Renew(SongInfo info, bool all = false)
     {
+        // 덜 읽었던 것을 채웠을 뿐이면 앨범아트와 가사는 그대로다. 읽고 있던 것을 버리지 않게 둔다
+        if (all || !Info.IsPartial || !Info.IsSameFile(info))
+        {
+            Version++;
+            _artColors = null;
+        }
         Info = info;
-        Version++;
         _searchable = null;
-        _artColors = null;
         PropertyChanged?.Invoke(this, new(nameof(Title)));
         PropertyChanged?.Invoke(this, new(nameof(Artist)));
+        PropertyChanged?.Invoke(this, new(nameof(DurationText)));
+    }
+
+    /// <summary>재생하려고 열어서 센 길이로 고친다.</summary>
+    public void SetDuration(TimeSpan duration)
+    {
+        if (duration == Duration) return;
+        Info = Info with { Duration = duration };
         PropertyChanged?.Invoke(this, new(nameof(DurationText)));
     }
 

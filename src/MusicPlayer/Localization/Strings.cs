@@ -34,19 +34,23 @@ public static class Strings
     public static string NothingToPlay => In("재생할 곡이 없습니다", "Nothing to play", "再生する曲がありません");
     public static string DropIntoWindow => In("음악 파일이나 폴더를 창에 끌어다 놓으세요", "Drop music files or folders into the window", "音楽ファイルやフォルダーをウィンドウにドロップしてください");
     public static string CannotPlay(string reason) => In($"재생할 수 없습니다: {reason}", $"Couldn't play: {reason}", $"再生できません: {reason}");
-    public static string BrokenOgg => In("OGG 파일이 손상되었습니다", "The OGG file is damaged", "OGG ファイルが壊れています");
+    public static string BrokenOgg => In("OGG 파일이 손상되었습니다", "The OGG file is damaged", "OGG ファイルが破損しています");
     public static string UnknownOgg => In("Vorbis나 Opus로 된 OGG 파일이 아닙니다", "The OGG file isn't Vorbis or Opus", "Vorbis または Opus の OGG ファイルではありません");
-    // 재생하거나 추가하지 못한 까닭 (Reasons.cs)
+    // 재생, 추가, 저장, 백업을 하지 못한 까닭 (Reasons.cs)
     public static string FileMissing => In("파일을 찾을 수 없습니다", "The file can't be found", "ファイルが見つかりません");
     public static string FileInUse => In("다른 프로그램이 파일을 쓰고 있습니다", "Another program is using the file", "ほかのプログラムがファイルを使用しています");
     public static string AccessDenied => In("파일을 열 권한이 없습니다", "You don't have permission to open the file", "ファイルを開く権限がありません");
-    public static string UnsupportedFile => In("파일이 손상되었거나 지원하지 않는 형식입니다", "The file is damaged or in an unsupported format", "ファイルが壊れているか、対応していない形式です");
+    public static string DiskFull => In("디스크에 빈 공간이 없습니다", "The disk is full", "ディスクに空き容量がありません");
+    public static string UnsupportedFile => In("파일이 손상되었거나 지원하지 않는 형식입니다", "The file is damaged or in an unsupported format", "ファイルが破損しているか、対応していない形式です");
     public static string NoOutputDevice => In("소리를 낼 장치가 없습니다", "No audio output device was found", "音声の出力デバイスがありません");
     public static string OutputDeviceFailed => In("출력 장치를 쓸 수 없습니다", "The audio output device can't be used", "音声の出力デバイスを使用できません");
     public static string OutputDeviceInUse => In("다른 프로그램이 출력 장치를 쓰고 있습니다", "Another program is using the audio output device", "ほかのプログラムが音声の出力デバイスを使用しています");
     public static string ExclusiveNotAllowed => In("윈도우에서 이 장치의 독점 모드가 꺼져 있습니다", "Exclusive mode is turned off for this device in Windows", "Windows でこのデバイスの排他モードがオフになっています");
     public static string UnsupportedByDevice => In("출력 장치가 이 곡의 형식을 지원하지 않습니다", "The audio output device doesn't support this song's format", "出力デバイスがこの曲の形式に対応していません");
     public static string SharedInstead(string reason) => In($"공유 모드로 재생합니다: {reason}", $"Playing in shared mode: {reason}", $"共有モードで再生します: {reason}");
+    public static string CannotSaveState(string reason) => In($"설정과 재생목록을 저장할 수 없습니다: {reason}", $"Couldn't save your settings and playlist: {reason}", $"設定と再生リストを保存できません: {reason}");
+    public static string SettingsUnread => In("켤 때 설정 파일을 읽지 못했습니다. CMP를 다시 켜면 다시 읽습니다", "The settings file couldn't be read at startup. Restart CMP to read it again",
+        "起動時に設定ファイルを読み取れませんでした。CMP を再起動すると読み直します");
     public static string UnknownError(string code) => In($"알 수 없는 오류 ({code})", $"Unknown error ({code})", $"不明なエラー ({code})");
     public static string SeekPosition => In("재생 위치", "Playback position", "再生位置");
     public static string ShowElapsed => In("지난 시간 보기", "Show elapsed time", "経過時間を表示");
@@ -284,6 +288,11 @@ public static class Strings
         "Restored playlists use the music file paths from when the backup was made, so they won't work if those paths have changed",
         "復元される再生リストはバックアップ時の音楽ファイルのパスを使うため、パスが変わっていると使えません");
     public static string Exported => In("내보냈습니다", "Exported", "エクスポートしました");
+    public static string DamagedPlaylistsLeftOut(int left) => left == 0
+        ? In("저장된 재생목록 파일이 손상되어 재생목록은 넣지 못했습니다", "The saved playlists file is damaged, so your playlists weren't included",
+            "保存した再生リストのファイルが破損しているため、再生リストは含まれていません")
+        : In($"저장된 재생목록 파일이 손상되어 읽을 수 있는 재생목록 {left}개만 넣었습니다", $"The saved playlists file is damaged, so only the {left} readable {(left == 1 ? "playlist was" : "playlists were")} included",
+            $"保存した再生リストのファイルが破損しているため、読み取れた再生リスト{left}個だけを含めました");
     public static string CannotExport => In("내보낼 수 없습니다", "Couldn't export", "エクスポートできません");
     public static string CannotImport => In("가져올 수 없습니다", "Couldn't import", "インポートできません");
     public static string NothingChanged => In("복원에 실패했습니다. 현재 상태를 유지합니다", "Restore failed. Your current state is unchanged", "復元に失敗しました。現在の状態を維持します");

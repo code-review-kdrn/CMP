@@ -7,7 +7,8 @@ namespace MusicPlayer.Library;
 public sealed record TrackInfo(string Format, string Quality, string Bitrate, string Size, string Summary)
 {
     /// <summary>파일을 읽는다. 없거나 읽을 수 없으면 null.</summary>
-    public static TrackInfo? Read(string path)
+    /// <param name="duration">곡의 길이 (<see cref="SongInfo.Duration"/>). TagLib이 길이를 어림하는 파일의 비트레이트를 구하는 데 쓴다.</param>
+    public static TrackInfo? Read(string path, TimeSpan duration)
     {
         try
         {
@@ -31,8 +32,9 @@ public sealed record TrackInfo(string Format, string Quality, string Bitrate, st
 
             long size = new FileInfo(path).Length;
             // TagLib이 아래 형식에서는 0이나 틀린 값을 주므로 앨범아트를 뺀 크기와 길이로 구한다
-            double bitrate = extension is "AAC" or "OGG" or "OPUS" || sound.AudioBitrate <= 0
-                ? (size - file.Tag.Pictures.Sum(p => (long)p.Data.Count)) * 8 / 1000.0 / sound.Duration.TotalSeconds
+            bool isCounted = extension == "AAC" || duration > TimeSpan.Zero && (sound.Duration <= TimeSpan.Zero || extension == "MP3" && duration != sound.Duration);
+            double bitrate = isCounted || extension is "OGG" or "OPUS" || sound.AudioBitrate <= 0
+                ? (size - file.Tag.Pictures.Sum(p => (long)p.Data.Count)) * 8 / 1000.0 / (isCounted ? duration : sound.Duration).TotalSeconds
                 : sound.AudioBitrate;
             string? speed = double.IsFinite(bitrate) ? $"{bitrate:0} kbps" : null;
             // 무손실은 비트레이트보다 비트 수가 음질을 잘 알려 준다
