@@ -34,7 +34,7 @@ public sealed partial class NowPlayingView : UserControl
     private Track? _artTrack;           // 지금 앨범아트와 이름이 보이는 곡
     private int? _artVersion;
     private Exception? _error;          // 지금 곡을 재생하지 못한 까닭. 가수 자리에 보여준다
-    private (Track Track, ImageSource? Art)? _peeked;       // 앨범아트를 끄는 동안 옆에 미리 보인 곡
+    private (Track Track, LoadedImageSurface? Art)? _peeked;       // 앨범아트를 끄는 동안 옆에 미리 보인 곡. 그림은 Art에 붙어 있는 동안만 쓸 수 있다
     private Track? _grabbed;            // 재생 위치 손잡이를 잡고 있는 동안, 잡았을 때의 곡
     private bool _endWanted;            // 손잡이를 곡의 끝에 대고 있음. 놓을 때 옮긴다
 
@@ -75,6 +75,7 @@ public sealed partial class NowPlayingView : UserControl
         Wave.Look = theme.Spectrum;
         Lamps.Source = player.ReadLevels;
         Art.Peeking += PeekArt;
+        Art.Stopped += () => _peeked = null;        // 들어오지 않은 그림은 닫혔다
         Art.Swiped += back => { if (back) player.SkipBack(); else player.Next(); };
         theme.Changed += () => Wave.Look = theme.Spectrum;
         settings.PropertyChanged += OnSettingChanged;
@@ -264,7 +265,7 @@ public sealed partial class NowPlayingView : UserControl
         var art = track is null ? null : _peeked is { } peeked && peeked.Track == track ? peeked.Art : await track.LoadArtAsync();
         if (!same) _peeked = null;
         // 기다리는 사이 곡이 바뀌었거나 파일을 다시 읽었으면 버린다
-        if (track != _player.Current || track?.Version != version || same != (track == _artTrack)) return;
+        if (track != _player.Current || track?.Version != version || same != (track == _artTrack)) { Art.Discard(art); return; }
         _artVersion = version;
         if (same) { Art.Replace(art); return; }
         if (track is null || _artTrack is null) Art.Show(art);
@@ -283,7 +284,7 @@ public sealed partial class NowPlayingView : UserControl
         if (_player.Peek(back) is not { } track) return;
         var from = _player.Current;
         var art = await track.LoadArtAsync();
-        if (from != _player.Current || !Art.Prepare(art, back)) return;      // 기다리는 사이 곡이 바뀌었거나 놓았다
+        if (from != _player.Current || !Art.Prepare(art, back)) { Art.Discard(art); return; }      // 기다리는 사이 곡이 바뀌었거나 놓았다
         Titles.Set(1 - Art.Front, track.Title, track.Artist);
         _peeked = (track, art);
     }

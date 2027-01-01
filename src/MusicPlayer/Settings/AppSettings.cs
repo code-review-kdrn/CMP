@@ -47,7 +47,7 @@ public sealed class AppSettings : INotifyPropertyChanged
     public bool ShowListArt { get; set => Set(ref field, value); } = true;
     /// <summary>바뀐 곡을 가운데로 데려올 때 스크롤되는 모습을 보여준다. false면 바로 옮긴다.</summary>
     public bool SmoothScroll { get; set => Set(ref field, value); } = true;
-    /// <summary>정렬 기준과 방향. <see cref="Library.PlaylistOrder"/>의 Id. 바꾸거나 재정렬 버튼을 누를 때만 정렬하고, 그 밖에는 직접 바꾼 순서를 그대로 둔다.</summary>
+    /// <summary>정렬 기준과 방향. <see cref="Library.PlaylistOrder"/>의 Id. 바꾸거나 재정렬 버튼을 누를 때 정렬하고, 그대로 놓여 있는 동안에는 새로 추가한 곡도 순서에 맞는 자리에 넣는다. 직접 바꾼 순서는 그대로 둔다.</summary>
     public int SortBy { get; set => Set(ref field, value); } = Library.PlaylistOrder.ByArtist;
     public int SortDirection { get; set => Set(ref field, value); } = Library.PlaylistOrder.Ascending;
     /// <summary>한 곡만 추가하거나 열면 같은 폴더에서 번호가 이어지는 곡도 함께 넣는다. <see cref="Library.NumberedFiles"/> 참고.</summary>
@@ -133,7 +133,7 @@ public sealed class AppSettings : INotifyPropertyChanged
 
     /// <summary>프로그램이 저장하는 파일이 있을 곳. 제거할 때 설치 파일(tools/setup.iss)이 이 폴더에서 CMP가 만드는 파일만 이름으로 골라 지우므로, 저장하는 파일이나 사본(.bak, .bad, .old, .new, .tmp)을 늘리면 거기(DeleteData)도 고친다.</summary>
     internal static string PathOf(string file, string folder = "CMP") => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), folder, file);
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), folder + TestProfile.Suffix, file);
 
     private bool _damaged;      // settings.json을 쓸 수 없어 사본이나 기본값으로 켜졌음
     private bool _locked;       // 다른 프로그램이 잡고 있어 다 읽지 못하고 켜졌음

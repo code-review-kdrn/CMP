@@ -446,7 +446,7 @@ public sealed partial class MainWindow : Window
         try
         {
             var items = await e.DataView.GetStorageItemsAsync();
-            await AddAsync(items.Select(i => i.Path), before);
+            await AddDroppedAsync(items.Select(i => i.Path), before);
         }
         catch (Exception ex)    // 압축 파일 안의 항목처럼 읽을 수 없는 것을 놓은 경우
         {
@@ -483,7 +483,7 @@ public sealed partial class MainWindow : Window
             DragElevated(null);
         }
         else before = TrackAfter(at);       // 표시가 나오기도 전에 놓았다
-        try { await AddAsync(files, before); }
+        try { await AddDroppedAsync(files, before); }
         catch (Exception ex) { ShowNotice(Strings.CannotAdd(Reasons.Of(ex))); }
     }
 
@@ -535,10 +535,17 @@ public sealed partial class MainWindow : Window
         finally { _choosing = false; }
     }
 
-    private async Task AddAsync(IEnumerable<string> paths, Track? before = null)
+    private Task AddAsync(IEnumerable<string> paths) => AddAsync(() => _library.AddAsync(paths, false, true));
+
+    // 끌어다 놓은 곡은 정렬 기준과 상관없이 놓은 자리에 넣는다
+    private Task AddDroppedAsync(IEnumerable<string> paths, Track? before) => AddAsync(() => _library.AddAsync(paths, false, false, before));
+
+    /// <param name="playsOne">한 곡을 열어 재생하는 것이면 true. 이미 있던 곡이면 재생되는 것이 보이므로 알리지 않는다.</param>
+    private async Task AddAsync(Func<Task<(int Added, int Known)>> add, bool playsOne = false)
     {
-        ShowNotice(Strings.Adding);
-        var (added, known) = await _library.AddAsync(paths, false, before);
+        if (!playsOne) ShowNotice(Strings.Adding);
+        var (added, known) = await add();
+        if (playsOne && added == 0 && known > 0) return;
         ShowNotice(added > 0 ? (known > 0 ? Strings.AddedExceptKnown(added) : Strings.Added(added)) : known > 0 ? Strings.AlreadyInPlaylist : Strings.NothingAdded);
     }
 
@@ -563,11 +570,15 @@ public sealed partial class MainWindow : Window
         if (_opening.Count == 0) return;
         string[] files = [.. _opening];
         _opening.Clear();
-        if (_settings.OpenReplaces) await _library.OpenAsync(files, true, Playlist.Refill);
-        else await _library.AddAsync(files, true);
+        try
+        {
+            if (_settings.OpenReplaces) await _library.OpenAsync(files, true, Playlist.Refill);
+            else await AddAsync(() => _library.AddAsync(files, true, true), files.Length == 1);
+        }
+        catch (Exception ex) { ShowNotice(Strings.CannotAdd(Reasons.Of(ex))); }
     }
 
-    // 여러 곡을 골라 열면 한 곡씩 따로 들어오므로, 잠깐 모았다가 한꺼번에 넣고 첫 곡부터 재생한다
+    // 여러 곡을 골라 열면 한 곡씩 따로 들어오므로, 잠깐 모았다가 한꺼번에 넣고 재생한다
     private void Receive(SingleInstance.Request request)
     {
         if (request.Add) { AddRequested(request.Files); return; }
@@ -590,7 +601,7 @@ public sealed partial class MainWindow : Window
 
     private void ShowNotice(string text, double seconds)
     {
-        NoticeText.Text = text;
+        NoticeText.ShowWords(text);
         Notice.Show();
         _noticeTimer.Stop();
         _noticeTimer.Interval = TimeSpan.FromSeconds(seconds);

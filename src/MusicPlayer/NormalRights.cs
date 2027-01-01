@@ -75,6 +75,8 @@ internal static class NormalRights
         try
         {
             var all = new List<string> { Layer + "=RunAsInvoker" };
+            // 새로 만든 환경 변수에는 없으므로 넘겨준다. 빠지면 시험하던 것이 진짜 설정으로 켜진다
+            if (TestProfile.IsOn) all.Add($"{TestProfile.Variable}={TestProfile.Name}");
             for (char* p = (char*)block; *p != '\0'; p += all[^1].Length + 1) all.Add(new(p));
             return [.. string.Concat(all.Order(StringComparer.OrdinalIgnoreCase).Select(v => v + '\0')), '\0'];
         }

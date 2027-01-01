@@ -63,7 +63,7 @@ public sealed partial class BackupEditor : UserControl
     private void ShowFailure(Exception e)
     {
         string reason = Reasons.Of(e);
-        if (Item!.Imports) ShowPopup(Strings.CannotImport, $"{reason}\n{Strings.NothingChanged}");
+        if (Item!.Imports) ShowPopup(Strings.CannotImport, $"{Strings.Ended(reason)}\n{Strings.NothingChanged}");
         else ShowPopup(Strings.CannotExport, reason);
     }
 
@@ -71,7 +71,8 @@ public sealed partial class BackupEditor : UserControl
     {
         if (!IsLoaded) return;      // 기다리는 사이에 설정 화면이 바뀜
         TitleText.Text = title;
-        DetailText.Text = text;
+        DetailText.ShowWords(text);
+        HintText.ShowWords(Strings.ImportPathsHint);
         Question.Visibility = asks ? Visibility.Visible : Visibility.Collapsed;
         Popup.ShowAt(RunButton);
     }

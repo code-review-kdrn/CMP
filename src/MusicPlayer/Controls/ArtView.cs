@@ -134,24 +134,24 @@ public sealed partial class ArtView : UserControl
     public void SetRoom(double left, double right) => _fade.SetRoom(left, right);
 
     /// <summary>넘어가는 모습 없이 바로 바꾼다.</summary>
-    public void Show(ImageSource? art)
+    public void Show(LoadedImageSurface? art)
     {
         LetGo();
-        _front.Art = art;
+        Put(_front, art);
         Settle();
     }
 
     /// <summary>같은 곡의 그림이 바뀌었다. 넘어가거나 끌리는 중이어도 움직임은 그대로 두고 그림만 바꾼다.</summary>
-    public void Replace(ImageSource? art) => _front.Art = art;
+    public void Replace(LoadedImageSurface? art) => Put(_front, art);
 
     /// <summary>옆으로 넘기며 바꾼다. 넘어가는 중에 또 부르면 그 자리에서 이어서 넘긴다.</summary>
     /// <param name="back">true면 왼쪽에서, false면 오른쪽에서 들어온다.</param>
-    public void Slide(ImageSource? art, bool back)
+    public void Slide(LoadedImageSurface? art, bool back)
     {
         if (!_system.AnimationsEnabled || ActualWidth == 0) { Show(art); return; }
 
         (_front, _back) = (_back, _front);
-        _front.Art = art;
+        Put(_front, art);
         float away = Away(back);
         bool ready = _ready && _side == back;       // 끌면서 이미 들어오던 그림이면 그 자리와 진하기에서 이어진다
         LetGo();
@@ -178,13 +178,26 @@ public sealed partial class ArtView : UserControl
     }
 
     /// <summary>끄는 쪽에서 들어올 그림을 옆에 붙인다. 그사이 놓았거나 방향을 바꿨으면 그대로 두고 false.</summary>
-    public bool Prepare(ImageSource? art, bool back)
+    public bool Prepare(LoadedImageSurface? art, bool back)
     {
         if (!_dragging || _side != back) return false;
-        _back.Art = art;
+        Put(_back, art);
         ElementCompositionPreview.GetElementVisual(_back).Properties.InsertVector3("Translation", new(Away(back), 0, 0));
         _ready = true;
         return true;
+    }
+
+    private void Put(ArtCard card, LoadedImageSurface? art)
+    {
+        var old = card.Art;
+        card.Art = art;
+        Discard(old);
+    }
+
+    /// <summary>다 쓴 그림을 닫는다. 지금 붙어 있는 그림이면 그대로 둔다.</summary>
+    public void Discard(LoadedImageSurface? art)
+    {
+        if (art != _first.Art && art != _second.Art) art?.Dispose();
     }
 
     // 들어올 그림이 기다리는 자리
@@ -209,7 +222,7 @@ public sealed partial class ArtView : UserControl
         {
             if (motion != _motions) return;     // 그사이 다시 움직이기 시작했다
             _fade.On = false;
-            _back.Art = null;       // 큰 그림을 붙잡아 두지 않는다
+            Put(_back, null);       // 큰 그림을 붙잡아 두지 않는다
             Stopped?.Invoke();
         };
     }

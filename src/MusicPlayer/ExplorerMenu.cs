@@ -35,7 +35,7 @@ internal static class ExplorerMenu
     /// <summary>메뉴 글자를 지금 언어로 바꾼다. 설치된 플레이어가 아니면 아무것도 하지 않는다.</summary>
     public static void ShowLanguage()
     {
-        if (!IsInstalled) return;
+        if (!IsInstalled || TestProfile.IsOn) return;
         foreach (string format in FileLinks.Formats)
         {
             Name(format, FileLinks.AppId + ".Play", Strings.PlayHere);

@@ -24,21 +24,26 @@ public sealed record TrackInfo(string Format, string Quality, string Bitrate, st
             };
             bool lossless = extension is "FLAC" or "WAV" || codec == "ALAC" || sound.Description.Contains("Lossless", StringComparison.OrdinalIgnoreCase);
 
-            string? rate = sound.AudioSampleRate > 0 ? $"{sound.AudioSampleRate / 1000.0:0.###} kHz" : null;
+            var (sampleRate, bits, channels) = codec == "ALAC" && AlacFormat.Read(path) is { } alac ? alac : new(sound.AudioSampleRate, sound.BitsPerSample, sound.AudioChannels);
+            if (codec == "AAC") sampleRate = HighAacRate(sound) ?? sampleRate;
+            string? rate = sampleRate > 0 ? $"{sampleRate / 1000.0:0.###} kHz" : null;
             var quality = new List<string> { lossless ? Strings.Lossless : Strings.Lossy };
             if (rate is not null) quality.Add(rate);
-            if (lossless && sound.BitsPerSample > 0) quality.Add(Strings.Bits(sound.BitsPerSample));
-            if (sound.AudioChannels > 0) quality.Add(Channels(sound.AudioChannels));
+            if (lossless && bits > 0) quality.Add(Strings.Bits(bits));
+            if (channels > 0) quality.Add(Channels(channels));
 
             long size = new FileInfo(path).Length;
             // TagLib이 아래 형식에서는 0이나 틀린 값을 주므로 앨범아트를 뺀 크기와 길이로 구한다
             bool isCounted = extension == "AAC" || duration > TimeSpan.Zero && (sound.Duration <= TimeSpan.Zero || extension == "MP3" && duration != sound.Duration);
-            double bitrate = isCounted || extension is "OGG" or "OPUS" || sound.AudioBitrate <= 0
-                ? (size - file.Tag.Pictures.Sum(p => (long)p.Data.Count)) * 8 / 1000.0 / (isCounted ? duration : sound.Duration).TotalSeconds
+            bool isOgg = extension is "OGG" or "OPUS";
+            // OGG와 Opus에는 앨범아트가 base64로 들어 있어 3바이트가 4바이트를 차지한다
+            long art = file.Tag.Pictures.Sum(p => isOgg ? (p.Data.Count + 2L) / 3 * 4 : p.Data.Count);
+            double bitrate = isCounted || isOgg || sound.AudioBitrate <= 0
+                ? (size - art) * 8 / 1000.0 / (isCounted ? duration : sound.Duration).TotalSeconds
                 : sound.AudioBitrate;
             string? speed = double.IsFinite(bitrate) ? $"{bitrate:0} kbps" : null;
             // 무손실은 비트레이트보다 비트 수가 음질을 잘 알려 준다
-            string? detail = lossless && sound.BitsPerSample > 0 ? $"{sound.BitsPerSample}bit" : speed;
+            string? detail = lossless && bits > 0 ? $"{bits}bit" : speed;
 
             return new(
                 codec is null ? extension : $"{extension} ({codec})",
@@ -67,6 +72,17 @@ public sealed record TrackInfo(string Format, string Quality, string Bitrate, st
                 string.Join(" · ", new[] { extension, speed, rate }.Where(part => part is not null)));
         }
         catch (Exception) { return null; }
+    }
+
+    // M4A에서 TagLib이 읽는 칸은 65535Hz까지만 담을 수 있다. AAC에서 그보다 높은 것은 둘뿐이고, 디코더 설정에 번호로 적혀 있다. 둘 다 아니면 null
+    private static int? HighAacRate(TagLib.Properties sound)
+    {
+        var settings = sound.Codecs.OfType<TagLib.Mpeg4.IsoAudioSampleEntry>().Where(c => c.HasChildren).SelectMany(c => c.Children)
+            .OfType<TagLib.Mpeg4.AppleElementaryStreamDescriptor>().FirstOrDefault()?.DecoderConfig?.Data;
+        if (settings is not [var first, var second, ..]) return null;
+        int kind = first >> 3, rate = (first & 7) << 1 | second >> 7;
+        if (kind is 5 or 29 && settings.Length > 2) rate = (second & 7) << 1 | settings[2] >> 7;       // HE-AAC. 뒤에 적힌 것이 풀었을 때의 값이다
+        return rate switch { 0 => 96000, 1 => 88200, _ => null };
     }
 
     private static string Channels(int count) => count switch { 1 => Strings.Mono, 2 => Strings.Stereo, _ => Strings.Channels(count) };

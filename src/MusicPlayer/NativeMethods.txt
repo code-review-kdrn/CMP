@@ -49,3 +49,4 @@ DestroyEnvironmentBlock
 GetCommandLine
 AllowSetForegroundWindow
 CloseHandle
+GetSystemMetrics

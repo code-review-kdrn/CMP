@@ -668,7 +668,7 @@ begin
   end;
 end;
 
-// 켜진 채로 제거하면 파일이 남으므로 먼저 닫게 한다. 이름은 SingleInstance.cs의 Name과 같아야 한다
+// 켜진 채로 제거하면 파일이 남으므로 먼저 닫게 한다. 이름은 SingleInstance.cs의 Id와 같아야 한다
 function InitializeUninstall(): Boolean;
 begin
   DataDir := ExpandConstant('{localappdata}\{#Folder}');

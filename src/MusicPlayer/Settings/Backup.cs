@@ -131,11 +131,14 @@ public static class Backup
         }
     }
 
+    /// <summary>프로그램을 다시 켠다. 자동 테스트가 바꿔 끼운다.</summary>
+    internal static Action RestartApp { get; set; } = () => AppInstance.Restart("");
+
     // 돌아왔거나 오류가 났으면 다시 켜지 못한 것이다
     private static void Restart()
     {
         Exception? error = null;
-        try { AppInstance.Restart(""); }
+        try { RestartApp(); }
         catch (Exception e) { error = e; }
         throw new ReasonException(() => Strings.CannotRestart, error);
     }

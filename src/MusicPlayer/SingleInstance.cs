@@ -18,10 +18,11 @@ public static class SingleInstance
     public sealed record Request(string[] Files, bool Add);
 
 #if DEBUG
-    private const string Name = "MusicPlayerPC.Dev";     // 설치한 플레이어가 켜져 있어도 개발 중인 빌드를 따로 열어 볼 수 있게
+    private const string Id = "MusicPlayerPC.Dev";     // 설치한 플레이어가 켜져 있어도 개발 중인 빌드를 따로 열어 볼 수 있게
 #else
-    private const string Name = "MusicPlayerPC";         // 설치 파일(tools/setup.iss)의 Id와 같아야 한다
+    private const string Id = "MusicPlayerPC";         // 설치 파일(tools/setup.iss)의 Id와 같아야 한다
 #endif
+    private static readonly string Name = Id + TestProfile.Suffix;
     private static readonly TimeSpan GiveUp = TimeSpan.FromSeconds(5);
     private static readonly string PipeName = $"{Name}.{Process.GetCurrentProcess().SessionId}";    // 로그인한 화면마다 따로
     private static readonly Lock s_lock = new();

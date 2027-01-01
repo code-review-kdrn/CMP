@@ -10,6 +10,9 @@ public static class Strings
     private static string In(string ko, string en, string ja) =>
         Languages.Current == Languages.Korean ? ko : Languages.Current == Languages.Japanese ? ja : en;
 
+    /// <summary>다른 문장을 이어 붙일 수 있게 끝에 마침표를 찍는다. 한 문장만 보여주는 글에는 마침표를 찍지 않고, 두 문장부터는 모두 찍는다.</summary>
+    public static string Ended(string sentence) => sentence[^1] is '.' or '。' ? sentence : sentence + In(".", ".", "。");
+
     // ------------------------------------------------------------ 창과 알림
 
     public static string Settings => In("설정", "Settings", "設定");
@@ -19,8 +22,8 @@ public static class Strings
     public static string ToMiniWindow => In("납작한 창으로", "Mini window", "ミニウィンドウへ");
     public static string Adding => In("추가하는 중…", "Adding…", "追加中…");
     public static string Added(int count) => In($"{count}곡을 추가했습니다", $"Added {Songs(count)}", $"{count}曲を追加しました");
-    public static string AddedExceptKnown(int count) => In($"{count}곡을 추가했습니다. 이미 재생목록에 있는 곡은 추가되지 않았습니다",
-        $"Added {Songs(count)}. Songs already in the playlist were not added", $"{count}曲を追加しました。すでに再生リストにある曲は追加されませんでした");
+    public static string AddedExceptKnown(int count) => In($"{count}곡을 추가했습니다.\n이미 재생목록에 있는 곡은 추가되지 않았습니다.",
+        $"Added {Songs(count)}.\nSongs already in the playlist were not added.", $"{count}曲を追加しました。\nすでに再生リストにある曲は追加されませんでした。");
     public static string AlreadyInPlaylist => In("이미 재생목록에 있는 곡입니다", "Already in the playlist", "すでに再生リストにある曲です");
     public static string Working => In("백그라운드 작업 중", "Working in the background", "バックグラウンドで処理中");
     public static string Add => In("추가", "Add", "追加");
@@ -49,8 +52,8 @@ public static class Strings
     public static string UnsupportedByDevice => In("출력 장치가 이 곡의 형식을 지원하지 않습니다", "The audio output device doesn't support this song's format", "出力デバイスがこの曲の形式に対応していません");
     public static string SharedInstead(string reason) => In($"공유 모드로 재생합니다: {reason}", $"Playing in shared mode: {reason}", $"共有モードで再生します: {reason}");
     public static string CannotSaveState(string reason) => In($"설정과 재생목록을 저장할 수 없습니다: {reason}", $"Couldn't save your settings and playlist: {reason}", $"設定と再生リストを保存できません: {reason}");
-    public static string SettingsUnread => In("켤 때 설정 파일을 읽지 못했습니다. CMP를 다시 켜면 다시 읽습니다", "The settings file couldn't be read at startup. Restart CMP to read it again",
-        "起動時に設定ファイルを読み取れませんでした。CMP を再起動すると読み直します");
+    public static string SettingsUnread => In("켤 때 설정 파일을 읽지 못했습니다. CMP를 다시 켜면 다시 읽습니다.", "The settings file couldn't be read at startup. Restart CMP to read it again.",
+        "起動時に設定ファイルを読み取れませんでした。CMP を再起動すると読み直します。");
     public static string UnknownError(string code) => In($"알 수 없는 오류 ({code})", $"Unknown error ({code})", $"不明なエラー ({code})");
     public static string SeekPosition => In("재생 위치", "Playback position", "再生位置");
     public static string ShowElapsed => In("지난 시간 보기", "Show elapsed time", "経過時間を表示");
@@ -214,9 +217,9 @@ public static class Strings
     public static string DefaultDevice => In("윈도우 기본 장치", "Windows default device", "Windows の既定のデバイス");
     public static string NotConnected(string name) => In($"{name} (연결 안 됨)", $"{name} (not connected)", $"{name} (未接続)");
     public static string ExclusiveMode => In("WASAPI 독점 모드", "WASAPI exclusive mode", "WASAPI 排他モード");
-    public static string ExclusiveModeHint => In("윈도우의 변환 없이 출력합니다. 재생하는 동안 다른 앱의 소리는 나지 않습니다",
-        "Plays without conversion by Windows. Other apps are silent during playback",
-        "Windows による変換なしで出力します。再生中はほかのアプリの音が出ません");
+    public static string ExclusiveModeHint => In("윈도우의 변환 없이 출력합니다. 재생하는 동안 다른 앱의 소리는 나지 않습니다.",
+        "Plays without conversion by Windows. Other apps are silent during playback.",
+        "Windows による変換なしで出力します。再生中はほかのアプリの音が出ません。");
 
     public static string Shortcuts => In("단축키", "Shortcuts", "ショートカット");
     public static string PlayPause => In("재생 / 일시정지", "Play / Pause", "再生 / 一時停止");
@@ -295,11 +298,11 @@ public static class Strings
             $"保存した再生リストのファイルが破損しているため、読み取れた再生リスト{left}個だけを含めました");
     public static string CannotExport => In("내보낼 수 없습니다", "Couldn't export", "エクスポートできません");
     public static string CannotImport => In("가져올 수 없습니다", "Couldn't import", "インポートできません");
-    public static string NothingChanged => In("복원에 실패했습니다. 현재 상태를 유지합니다", "Restore failed. Your current state is unchanged", "復元に失敗しました。現在の状態を維持します");
+    public static string NothingChanged => In("복원에 실패했습니다. 현재 상태를 유지합니다.", "Restore failed. Your current state is unchanged.", "復元に失敗しました。現在の状態を維持します。");
     public static string NotBackup => In("CMP 백업 파일이 아니거나 파일이 손상되었습니다", "The file isn't a CMP backup or is damaged", "CMP のバックアップではないか、ファイルが破損しています");
-    public static string NewerBackup => In("상위 버전에서 내보낸 파일입니다.\n업데이트 후 사용해 주세요",
-        "This file was exported from a newer version. Update CMP to use it",
-        "新しいバージョンでエクスポートしたファイルです。アップデートしてから使ってください");
+    public static string NewerBackup => In("상위 버전에서 내보낸 파일입니다.\n업데이트 후 사용해 주세요.",
+        "This file was exported from a newer version. Update CMP to use it.",
+        "新しいバージョンでエクスポートしたファイルです。アップデートしてから使ってください。");
     public static string CannotRestart => In("CMP를 다시 시작하지 못했습니다", "CMP couldn't restart", "CMP を再起動できませんでした");
 
     // ------------------------------------------------------------ 색 이름

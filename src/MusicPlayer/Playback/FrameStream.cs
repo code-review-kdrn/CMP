@@ -39,7 +39,7 @@ public abstract class FrameStream : WaveStream
         {
             _sound?.Dispose();
             _sound = null;
-            _sound = Move();
+            _sound = OpenAt(_frame);
             _moved = false;
         }
         int read = _sound.Read(buffer, offset, count - count % WaveFormat.BlockAlign);
@@ -51,15 +51,15 @@ public abstract class FrameStream : WaveStream
     protected static WaveStream Decode(FrameFile file, long at) =>
         new StreamMediaFoundationReader(file.From(at), new() { RequestFloatOutput = true, SingleReaderObject = true });
 
-    // _frame부터 이어서 읽을 수 있게 연다
-    private WaveStream Move()
+    /// <summary>frame부터 이어서 읽을 수 있게 연다.</summary>
+    protected virtual WaveStream OpenAt(long frame)
     {
-        var mark = _file.Before(_frame * _file.SampleRate / WaveFormat.SampleRate - Lead);
+        var mark = _file.Before(frame * _file.SampleRate / WaveFormat.SampleRate - Lead);
         var sound = Decode(_file, mark.At);
         try
         {
             var unused = new byte[1 << 16];
-            for (long left = (_frame - Frames(mark.Samples)) * WaveFormat.BlockAlign; left > 0; )
+            for (long left = (frame - Frames(mark.Samples)) * WaveFormat.BlockAlign; left > 0; )
             {
                 int read = sound.Read(unused, 0, (int)Math.Min(left, unused.Length));
                 if (read == 0) break;

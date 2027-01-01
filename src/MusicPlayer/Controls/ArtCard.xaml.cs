@@ -19,11 +19,12 @@ public sealed partial class ArtCard : UserControl
         AddShadow();
     }
 
-    public ImageSource? Art
+    public LoadedImageSurface? Art
     {
+        get => ArtBrush.Surface;
         set
         {
-            ArtBrush.ImageSource = value;
+            ArtBrush.Surface = value;
             Empty.Visibility = value is null ? Visibility.Visible : Visibility.Collapsed;       // 그림이 옅어질 때 비치지 않게
         }
     }

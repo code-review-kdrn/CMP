@@ -28,6 +28,7 @@ public static class Startup
     /// <summary>켜거나 끈다. 윈도우가 막으면 그대로 둔다.</summary>
     public static void Set(bool on)
     {
+        if (TestProfile.IsOn) return;       // 등록은 하나뿐이라 쓰고 있는 플레이어의 것을 바꾸게 된다
         try
         {
             using var run = Registry.CurrentUser.CreateSubKey(RunKey);

@@ -23,7 +23,7 @@ public sealed class Thumbnail(ImageSource image)
 public static class Thumbnails
 {
     private const int Side = 60;        // PlaylistView.xaml의 앨범아트 크기
-    private const int Keep = 500;       // 한 화면에 보이는 줄 수보다 훨씬 많아야 한다
+    private const int Keep = 150;       // 만들어져 있는 줄보다 많아야 한다. 세로로 세운 4K 화면에서도 100줄쯤이다
     private static readonly TimeSpan Quiet = TimeSpan.FromSeconds(0.1);        // 새 줄이 이만큼 나오지 않으면 스크롤이 멎은 것으로 본다
 
     private sealed class Entry(Track track)

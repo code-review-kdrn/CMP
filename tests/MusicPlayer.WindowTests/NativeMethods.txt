@@ -1,0 +1,13 @@
+CUIAutomation8
+IUIAutomation2
+IUIAutomationInvokePattern
+IUIAutomationTogglePattern
+IUIAutomationSelectionItemPattern
+IUIAutomationRangeValuePattern
+IUIAutomationValuePattern
+IUIAutomationScrollPattern
+IUIAutomationExpandCollapsePattern
+UIA_PATTERN_ID
+UIA_PROPERTY_ID
+UIA_CONTROLTYPE_ID
+IUIAutomationSelectionPattern

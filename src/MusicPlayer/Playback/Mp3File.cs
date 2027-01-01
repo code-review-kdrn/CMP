@@ -1,8 +1,9 @@
 namespace MusicPlayer.Playback;
 
 /// <summary>
-/// 비트레이트가 바뀌는데 그 사실도 길이도 적혀 있지 않은 MP3. 보통은 첫머리에 Xing이나 VBRI 머리말이 있어 길이를 알 수 있지만,
-/// 그것이 없으면 Windows도 TagLib도 첫 프레임의 비트레이트로 어림해 크게 틀린다. 그런 파일만 끝까지 센다.
+/// 비트레이트가 바뀌는 MP3. 보통은 첫머리에 Xing이나 VBRI 머리말이 있어 길이는 알 수 있지만, 함께 적힌 자리의 목차가 거칠어
+/// 그것으로 옮기면 1초까지 어긋난다. 자리는 재생을 시작한 다음 뒤에서 센다.
+/// 머리말이 없으면 Windows도 TagLib도 첫 프레임의 비트레이트로 어림해 길이부터 크게 틀린다. 그런 파일은 열 때 끝까지 센다.
 /// </summary>
 public sealed class Mp3File : CountedFile
 {
@@ -14,17 +15,33 @@ public sealed class Mp3File : CountedFile
         [[0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320], [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160]];
     private static readonly int[] SampleRates = [44100, 48000, 32000];
 
-    /// <summary>세어야 하는 파일이면 끝까지 훑는다. 길이가 적혀 있거나 비트레이트가 한결같으면 조금만 읽고 null.</summary>
+    private enum Header { None, Constant, Variable }
+
+    private long _start;                // 소리가 담긴 첫 프레임을 찾기 시작할 자리
+    private Task<bool>? _counting;      // 자리를 다 세면 끝난다. 세지 못했으면 false
+
+    /// <summary>비트레이트가 바뀌는 파일이면 연다. 길이가 적혀 있지 않으면 끝까지 훑는다. 비트레이트가 한결같으면 조금만 읽고 null.</summary>
     public static Mp3File? Open(string path)
     {
         var file = new Mp3File(path);
         try
         {
-            if (file.FindFirst() is >= 0 and var first && !file.HasLength(first) && file.IsVariable(first))
+            if (file.FindFirst() is >= 0 and var first)
             {
-                file.Count(first);
-                file.Samples -= DecoderDelay;
-                return file;
+                var header = file.FindHeader(first, out int size);
+                if (header == Header.Variable)
+                {
+                    file._start = first + size;
+                    file.Forget();
+                    return file;
+                }
+                if (header == Header.None && file.IsVariable(first))
+                {
+                    file.Count(first);
+                    file.Samples -= DecoderDelay;
+                    (file.IsCounted, file._counting) = (true, Task.FromResult(true));
+                    return file;
+                }
             }
             file.Dispose();
             return null;
@@ -36,12 +53,29 @@ public sealed class Mp3File : CountedFile
         }
     }
 
-    /// <summary>세어서 알아낸 소리의 길이. 세지 않아도 되는 파일이면 null.</summary>
+    /// <summary>세어서 알아낸 소리의 길이. 길이가 적혀 있거나 비트레이트가 한결같아 세지 않아도 되는 파일이면 null.</summary>
     public static TimeSpan? Measure(string path)
     {
         using var file = Open(path);
-        return file?.Duration;
+        return file is { IsCounted: true } ? file.Duration : null;
     }
+
+    /// <summary>열면서 길이를 세었는지. 아니면 길이가 적혀 있는 파일이고, 여기서는 길이를 알 수 없다.</summary>
+    public bool IsCounted { get; private set; }
+
+    /// <summary>
+    /// 시각마다의 자리를 뒤에서 세기 시작한다. 이미 세었거나 세는 중이면 그대로 둔다.
+    /// 세는 동안 이 객체를 없애면 파일을 읽을 수 없게 되어 그만둔다.
+    /// </summary>
+    public Task<bool> CountPlaces() => _counting ??= Task.Run(() =>
+    {
+        try
+        {
+            Count(Find(_start, FileSize, 2));
+            return Samples > 0;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ObjectDisposedException) { return false; }
+    });
 
     // Windows의 디코더처럼, 동기화 프로그램 등이 쓰고 있는 파일도 연다
     private Mp3File(string path) : base(path, FileShare.ReadWrite | FileShare.Delete) { }
@@ -65,13 +99,14 @@ public sealed class Mp3File : CountedFile
         return true;
     }
 
-    // 첫 프레임이 소리 대신 길이를 담고 있는지. Info는 비트레이트가 한결같다는 뜻이다
-    private bool HasLength(long first)
+    // 첫 프레임이 소리 대신 길이를 담고 있는지. Info는 비트레이트가 한결같다는 뜻이고, 그러면 Windows도 자리를 제대로 찾는다
+    private Header FindHeader(long first, out int size)
     {
-        ReadHeader(first, out _, out int size, out _);
+        ReadHeader(first, out _, out size, out _);
         var frame = Peek(first, size);
         frame = frame[..Math.Min(Math.Min(size, 64), frame.Length)];
-        return frame.IndexOf("Xing"u8) >= 0 || frame.IndexOf("Info"u8) >= 0 || frame.IndexOf("VBRI"u8) >= 0;
+        return frame.IndexOf("Xing"u8) >= 0 || frame.IndexOf("VBRI"u8) >= 0 ? Header.Variable
+            : frame.IndexOf("Info"u8) >= 0 ? Header.Constant : Header.None;
     }
 
     // 파일 곳곳에서 몇 프레임씩 비트레이트를 견주어 본다. 여기서 드러나지 않을 만큼 드물게 바뀌면 어림해도 크게 틀리지 않는다

@@ -167,6 +167,22 @@ public sealed class Player
         TracksAdded?.Invoke(at + before.Count);
     }
 
+    /// <summary>새 곡을 순서에 맞는 자리마다 넣는다. 재생에는 영향이 없다.</summary>
+    /// <param name="order">지금 목록의 곡과 새 곡을 모두 늘어놓은 것</param>
+    public void Merge(IReadOnlyList<Track> order)
+    {
+        var here = Tracks.ToHashSet();
+        int first = -1;
+        for (int i = 0; i < order.Count; i++)
+        {
+            if (here.Contains(order[i])) continue;
+            Tracks.Insert(i, order[i]);
+            if (first < 0) first = i;
+        }
+        Reorder(order);     // 새 곡 때문에 앨범이 묶이는 모양이 달라져 있던 곡의 순서까지 바뀔 때만 할 일이 있다
+        if (first >= 0) TracksAdded?.Invoke(first);
+    }
+
     /// <summary>목록에서 뺀다. 재생 중인 곡을 빼면 예약한 곡이나 그다음 곡으로 넘어가고, 다음 곡이 없으면 멈춘다.</summary>
     public void Remove(IEnumerable<Track> tracks)
     {
@@ -260,6 +276,9 @@ public sealed class Player
     }
 
     public void Toggle() => SetPlaying(!IsPlaying, Fade);
+
+    /// <summary>멈춰 있으면 이어서 재생한다. 재생 중이면 그대로 둔다.</summary>
+    public void Resume() { if (!IsPlaying) Toggle(); }
 
     /// <summary>멈추고 곡의 처음으로 돌아간다.</summary>
     public void Stop()
