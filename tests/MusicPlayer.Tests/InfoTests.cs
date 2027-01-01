@@ -163,6 +163,40 @@ public class ArtTests
         Assert.AreEqual(1 / 18.0, big.DecodedPhysicalSize.Width / big.DecodedPhysicalSize.Height, 0.001);
     });
 
+    // 읽기를 기다리는 것이 메모리 정리에 쓸려 가면 영영 끝나지 않아, 화면에 앞 곡의 이름과 그림이 남는다 (1.0.66)
+    [TestMethod, Feature("정보-4")]
+    public async Task 그림을_읽는_사이에_메모리를_정리해도_끝까지_읽는다()
+    {
+        const int Rounds = 40, Together = 10;
+        var track = Art.Song(_folder, "a.flac", Art.Make(1200, 1200, (x, y) => (x * 7 + y * 13) % 50 < 25 ? Art.Red : Art.Blue));
+        int done = 0, read = 0;
+        using var stop = new CancellationTokenSource();
+        var cleaning = Task.Run(() => { for (int i = 0; !stop.IsCancellationRequested; i++) { GC.Collect(i % 3); Thread.Sleep(1); } });
+        try
+        {
+            for (int i = 1; i <= Rounds; i++)
+            {
+                await Ui.Run(() => { for (int k = 0; k < Together; k++) Load(); });
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                while (Volatile.Read(ref done) < i * Together)
+                {
+                    if (clock.Elapsed.TotalSeconds > 5) Assert.Fail($"{i * Together}번 가운데 {i * Together - done}번이 끝나지 않음");
+                    await Task.Delay(5);
+                }
+            }
+        }
+        finally { stop.Cancel(); await cleaning; }
+        Assert.AreEqual(Rounds * Together, read, "끝났지만 그림이 없음");
+
+        // 화면처럼 결과를 아무도 붙잡지 않아야 한다. Task를 모아 두고 기다리면 이 버그가 나타나지 않는다
+        async void Load()
+        {
+            using var art = await track.LoadArtAsync();
+            if (art is not null) read++;
+            Interlocked.Increment(ref done);
+        }
+    }
+
     [TestMethod, Feature("정보-4")]
     public async Task 그림을_한꺼번에_찾으면_파일을_한_번만_읽는다()
     {

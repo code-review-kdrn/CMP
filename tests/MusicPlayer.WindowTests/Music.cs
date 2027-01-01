@@ -8,7 +8,7 @@ internal static class Music
 {
     private const int Rate = 8000;
 
-    public static string Silent(this TempFolder folder, string title, string? artist = "가수", int seconds = 60, string? lyrics = null, (byte R, byte G, byte B)? art = null, bool tone = false)
+    public static string Silent(this TempFolder folder, string title, string? artist = "가수", int seconds = 60, string? lyrics = null, (byte R, byte G, byte B)? art = null, bool tone = false, int artSide = 64)
     {
         string path = folder[title + ".wav"];
         using (var file = new BinaryWriter(System.IO.File.Create(path)))
@@ -24,7 +24,7 @@ internal static class Music
         tagged.Tag.Title = title;
         tagged.Tag.Performers = artist is null ? [] : [artist];
         tagged.Tag.Lyrics = lyrics;
-        if (art is { } color) tagged.Tag.Pictures = [new Picture(new ByteVector(Picture(color)))];
+        if (art is { } color) tagged.Tag.Pictures = [new Picture(new ByteVector(Picture(color, artSide)))];
         tagged.Save();
         return path;
     }
@@ -32,9 +32,8 @@ internal static class Music
     /// <summary>제목이 이름인 곡 여러 개.</summary>
     public static string[] Silents(this TempFolder folder, string titles) => [.. titles.Split(' ').Select(t => folder.Silent(t))];
 
-    private static byte[] Picture((byte R, byte G, byte B) color)
+    private static byte[] Picture((byte R, byte G, byte B) color, int side)     // side는 4의 배수
     {
-        const int side = 64;
         var file = new byte[54 + side * side * 3];
         var write = new BinaryWriter(new MemoryStream(file));
         write.Write("BM"u8); write.Write(file.Length); write.Write(0); write.Write(54);

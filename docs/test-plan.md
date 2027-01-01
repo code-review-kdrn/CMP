@@ -101,6 +101,11 @@ git에 올린 21개 버전에 1~3번 기준을 적용하면 18개가 전체, 3�
 - 단축키의 기본값이 서로 겹치지 않는다.
 - 코드와 `setup.iss`가 함께 쓰는 값(프로그램 Id, 우클릭 메뉴의 클래스 Id, 확장자, 지울 데이터 파일 이름)이 같다.
 
+**완료를 이벤트로 알려 주는 것을 기다리는 코드를 넣었으면 메모리를 정리하면서 시험한다.** 기다리는 쪽을 아무도 붙잡지 않으면 GC가 함께 치워 영영 끝나지 않는데, 정리가 그 순간에 겹칠 때만 생겨 보통 시험으로는 드러나지 않는다. 1.0.66에서 앞 곡의 이름과 그림이 남던 버그가 이것이었다.
+
+- 자동: 다른 스레드에서 `GC.Collect`를 되풀이하면서 부른다. 결과를 받은 `Task`를 테스트가 쥐고 있으면 나타나지 않으므로, 화면처럼 `async void`에서 부른다 (`그림을_읽는_사이에_메모리를_정리해도_끝까지_읽는다`).
+- 창: `App.Variables["DOTNET_GCgen0size"]`를 작게 주고 다시 켠다 (`곡을_계속_넘겨도_보이는_이름과_그림이_지금_곡의_것이다`).
+
 기대값을 바꿀 때는 무엇이 왜 바뀌었는지를 결과 보고에 적는다. 실패를 없애려고 기대값만 고치지 않는다.
 
 ## 5. 기능 표
@@ -184,7 +189,7 @@ git에 올린 21개 버전에 1~3번 기준을 적용하면 18개가 전체, 3�
 | 화면-2 | 창 위치와 크기, 최대화, 재생목록 폭 기억 | `GlassWindow.cs` `Splitter.xaml` `Splitter.xaml.cs` `AppSettings.cs` | 창이 화면 밖에 뜬다 | 창, 직접 | 높음 |
 | 화면-3 | 유리: 투명도, 어둡기, 색, 농도, 테두리, 흐림 | `GlassPanel.xaml` `GlassPanel.xaml.cs` `GlassTones.cs` `Theme.cs` `Backdrops.cs` `ClearWindow.cs` | 창이 검거나 글자가 안 보인다 | 창, 직접 | 중간 |
 | 화면-4 | 스펙트럼과 좌우 등 | `SpectrumView.cs` `SpectrumBars.cs` `SpectrumGlow.cs` `SpectrumPalettes.cs` `ChannelLamps.cs` `PixelSurface.cs` `FrameLoop.cs` | 안 움직이거나 PC가 느려진다 | 창, 직접 | 중간 |
-| 화면-5 | 앨범아트를 끌어 곡 넘기기 | `ArtView.cs` `ArtCard.xaml` `ArtCard.xaml.cs` `SurfaceBrush.cs` | 그림과 곡이 다르다 | 직접 | 중간 |
+| 화면-5 | 앨범아트를 끌어 곡 넘기기 | `ArtView.cs` `ArtCard.xaml` `ArtCard.xaml.cs` `SurfaceBrush.cs` | 그림과 곡이 다르다 | 창, 직접 | 중간 |
 | 화면-6 | 가장자리 옅어짐, 긴 제목 | `EdgeFade.cs` `SideFade.cs` `TrackTitles.cs` `VisualTree.cs` | 글자가 잘린다 | 창 | 낮음 |
 | 화면-7 | 알림과 질문 창 | `TopPopup.cs` `Words.cs` | 알림이 안 보이거나 안 사라진다 | 창 | 중간 |
 | 화면-8 | 세 언어의 문구, 언어 바꾸기, 가사 글자 크기 | `Strings.cs` `Languages.cs` `LyricsSizes.cs` | 문구가 비거나 잘린다 | 자동, 창 | 중간 |

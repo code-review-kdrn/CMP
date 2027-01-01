@@ -23,6 +23,8 @@ internal sealed class App : IDisposable
     public const string Id = "MusicPlayerPC";       // 배포본(Release)의 이름. SingleInstance.cs
     public string Profile { get; }
     public string Folder { get; }
+    /// <summary>더 줄 환경 변수. 다음에 켤 때부터 쓰인다.</summary>
+    public Dictionary<string, string> Variables { get; } = [];
     public Process Process { get; private set; } = null!;
     public nint Window { get; private set; }
 
@@ -69,6 +71,7 @@ internal sealed class App : IDisposable
     {
         var start = new ProcessStartInfo(s_exe) { UseShellExecute = false, WorkingDirectory = Path.GetTempPath() };
         start.Environment["CMP_PROFILE"] = Profile;
+        foreach (var (name, value) in Variables) start.Environment[name] = value;
         foreach (string arg in args) start.ArgumentList.Add(arg);
         var process = Process.Start(start)!;
         Focus.Add(process);
@@ -164,6 +167,13 @@ internal sealed class App : IDisposable
 
     /// <summary>작업 표시줄에 나오는 이름에서 읽은 지금 곡.</summary>
     public string Now => Native.TitleOf(Window) is { Length: > 6 } title ? title[6..] : "";
+    /// <summary>재생 화면에 보이는 글자인지. 재생목록에 있는 같은 글자는 세지 않는다.</summary>
+    public bool Shows(string text)
+    {
+        int list = Get("TrackList").Bounds.Left;
+        return All(text).Exists(e => e.Bounds.Right < list);
+    }
+
     public bool Playing => Name("PlayButton") == "일시정지";
 
     // ------------------------------------------------------------ 조작

@@ -19,6 +19,8 @@ public sealed partial class Track(SongInfo info) : INotifyPropertyChanged
     private Task<ArtColors?>? _artColors;
     private readonly Lock _artLock = new();
     private Task<byte[]?>? _readingArt;         // 읽고 있는 동안만 있다
+    // LoadArtAsync가 기다리는 것들. 그림과 그것을 기다리는 쪽은 서로만 가리키고 있어, 여기서 쥐고 있지 않으면 GC가 함께 치워 영영 끝나지 않는다. UI 스레드에서만 쓴다
+    private static readonly HashSet<object> s_loading = [];
 
     public SongInfo Info { get; private set; } = info;
     /// <summary>파일을 다시 읽은 횟수. 화면은 이것이 달라졌으면 같은 곡이라도 앨범아트와 가사를 새로 읽는다.</summary>
@@ -126,7 +128,9 @@ public sealed partial class Track(SongInfo info) : INotifyPropertyChanged
                 ? LoadedImageSurface.StartLoadFromStream(stream, size) : LoadedImageSurface.StartLoadFromStream(stream);
             var loaded = new TaskCompletionSource<LoadedImageSourceLoadStatus>();
             image.LoadCompleted += (_, e) => loaded.TrySetResult(e.Status);
-            if (await loaded.Task == LoadedImageSourceLoadStatus.Success) return image;
+            s_loading.Add(loaded);
+            try { if (await loaded.Task == LoadedImageSourceLoadStatus.Success) return image; }
+            finally { s_loading.Remove(loaded); }
             image.Dispose();
         }
         catch (Exception) { }

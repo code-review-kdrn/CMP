@@ -42,6 +42,27 @@ public class PlayTests : WindowTest
         Assert.IsTrue(app.Playing);
     }
 
+    // 메모리를 아주 자주 정리하게 해서 켠다. 그림을 기다리던 것이 정리에 쓸려 가면 앞 곡의 이름과 그림이 남는다 (1.0.66)
+    [TestMethod, Feature("화면-5", "정보-4")]
+    public void 곡을_계속_넘겨도_보이는_이름과_그림이_지금_곡의_것이다()
+    {
+        string[] titles = ["가", "나", "다", "라", "마"];
+        string[] files = [.. titles.Select((t, i) => Folder.Silent(t, artist: "가수" + t, art: ((byte)(40 * i + 40), 90, (byte)(220 - 40 * i)), artSide: 1200))];
+        var app = Start(new { Files = files });
+        app.Close();
+        app.Variables["DOTNET_GCgen0size"] = "10000";        // 16진수 바이트. 64KB를 쓸 때마다 정리한다
+        app.Restart();
+        for (int i = 1; i <= 60; i++)
+        {
+            bool quick = i % 10 == 0;
+            for (int k = 0; k < (quick ? 4 : 1); k++) app.Click("다음 곡");      // 열 번에 한 번은 앞 곡을 다 읽기 전에 연달아 넘긴다
+            Thread.Sleep(quick ? 300 : 30);
+            app.Until(() => app.Shows(app.Now) && app.Shows("가수" + app.Now), $"{i}번째로 넘긴 곡의 이름이 나오기");
+        }
+        string now = app.Now;
+        app.Until(() => !titles.Any(t => t != now && app.Shows(t)), "앞 곡의 이름이 사라지기");
+    }
+
     [TestMethod, Feature("재생-2")]
     public void 막대로_재생_위치를_옮긴다()
     {
