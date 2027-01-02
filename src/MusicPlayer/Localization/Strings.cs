@@ -182,7 +182,15 @@ public static class Strings
     public static string Rim => In("테두리 광택", "Edge shine", "縁の光沢");
     public static string FromArt => In("앨범아트 색상", "Album art colors", "アルバムアートの色");
     public static string Spectrum => In("스펙트럼", "Spectrum", "スペクトラム");
-    public static string SpectrumColor => In("스펙트럼 색", "Spectrum colors", "スペクトラムの色");
+    public static string Oscilloscope => In("오실로스코프", "Oscilloscope", "オシロスコープ");
+    public static string AnalogMeter => In("아날로그 미터", "Analog meter", "アナログメーター");
+    public static string Terrain => In("홀로그램 지형", "Hologram terrain", "ホログラム地形");
+    public static string Galaxy => In("은하", "Galaxy", "銀河");
+    public static string Visualizer => In("시각화", "Visualizer", "ビジュアライザー");
+    public static string VisualizerKind => In("시각화 종류", "Visualizer style", "ビジュアライザーの種類");
+    public static string PreviousVisualizer => In("이전 시각화", "Previous visualizer", "前のビジュアライザー");
+    public static string NextVisualizer => In("다음 시각화", "Next visualizer", "次のビジュアライザー");
+    public static string VisualizerColor => In("시각화 색", "Visualizer colors", "ビジュアライザーの色");
     public static string MaxQuality => In("최대 퀄리티", "Maximum quality", "最高品質");
     public static string MaxQualityHint => In("하드웨어 부하를 줄이고 싶은 경우 끄세요", "Turn off to reduce the load on your hardware", "ハードウェアの負荷を減らしたい場合はオフにしてください");
     public static string TextSize => In("글자 크기", "Text size", "文字サイズ");

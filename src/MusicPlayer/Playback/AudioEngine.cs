@@ -17,6 +17,7 @@ public sealed class AudioEngine : ISampleProvider, IDisposable
     private const int DeviceLost = unchecked((int)0x88890004);      // AUDCLNT_E_DEVICE_INVALIDATED
     private const int DeviceInUse = unchecked((int)0x8889000A);     // AUDCLNT_E_DEVICE_IN_USE
     private const double LevelSeconds = 0.03;       // 채널별 크기를 재는 구간
+    private const double AverageSeconds = 0.05;     // 아날로그 미터의 평균을 재는 구간. 20Hz 한 번의 길이라 낮은 음에서도 값이 떨리지 않는다
 
     private const double FadeSeconds = 0.5, QuickFadeSeconds = 0.25;
 
@@ -37,6 +38,7 @@ public sealed class AudioEngine : ISampleProvider, IDisposable
     private long _written;          // 출력 장치에 넘긴 프레임 수. 장치를 옮겨도 이어서 센다
     private long _outputStart;      // 지금 장치에 처음 넘긴 프레임
     private long _played;           // 지금까지 들린 프레임 수
+    private long _metered;          // ReadMeter가 가장 큰 샘플을 어디까지 찾아보았는지
     private TimeSpan _readTime;     // 마지막으로 넘긴 프레임의 곡 안 위치
     private TimeSpan? _seekTarget;  // 이동 직후, 새 위치의 소리가 나올 때까지 보여줄 위치
     private long _seekMark;
@@ -332,6 +334,56 @@ public sealed class AudioEngine : ISampleProvider, IDisposable
             }
         }
         return _meter.Measure(left / count, right / count);
+    }
+
+    /// <summary>지금 들리는 순간이 가운데에 오는 파형. <see cref="ISoundSource.ReadWave"/> 참고.</summary>
+    public void ReadWave(Span<float> left, Span<float> right)
+    {
+        int step = Math.Max(1, (int)Math.Round(WaveFormat.SampleRate / 48000.0));
+        long length = (long)left.Length * step, start = Played - length / 2;
+        lock (_lock)
+        {
+            start = Math.Min(start, _written - length);     // 아직 읽지 않은 소리가 모자라면 조금 앞의 것을 보여준다
+            for (int i = 0; i < left.Length; i++)
+            {
+                float l = 0, r = 0;
+                for (long at = start + (long)i * step, end = at + step; at < end; at++)
+                {
+                    if (!Kept(at)) continue;
+                    l += _left[at & (_left.Length - 1)];
+                    r += _right[at & (_right.Length - 1)];
+                }
+                (left[i], right[i]) = (l / step, r / step);
+            }
+        }
+    }
+
+    /// <summary>왼쪽과 오른쪽 채널의 실제 크기. 평균은 지금 들리는 순간의 앞뒤에서, 가장 큰 샘플은 지난번에 읽은 뒤로 들린 모든 소리에서 찾는다.</summary>
+    public (SoundLevel Left, SoundLevel Right) ReadMeter()
+    {
+        int count = (int)(WaveFormat.SampleRate * AverageSeconds);
+        long now = Played, start = now - count / 2;
+        long from = Math.Clamp(_metered, now - _left.Length / 4, now);      // 한동안 읽지 않았으면 최근 것만 본다
+        _metered = now;
+        double left = 0, right = 0;
+        float leftTop = 0, rightTop = 0;
+        lock (_lock)
+        {
+            for (long at = start; at < start + count; at++)
+            {
+                if (!Kept(at)) continue;
+                float l = _left[at & (_left.Length - 1)], r = _right[at & (_right.Length - 1)];
+                left += l * l;
+                right += r * r;
+            }
+            for (long at = from; at < now; at++)
+            {
+                if (!Kept(at)) continue;
+                leftTop = Math.Max(leftTop, Math.Abs(_left[at & (_left.Length - 1)]));
+                rightTop = Math.Max(rightTop, Math.Abs(_right[at & (_right.Length - 1)]));
+            }
+        }
+        return (new(Math.Sqrt(left / count), leftTop), new(Math.Sqrt(right / count), rightTop));
     }
 
     // 그 프레임의 소리가 아직 남아 있는지

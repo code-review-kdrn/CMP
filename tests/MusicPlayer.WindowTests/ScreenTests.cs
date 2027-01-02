@@ -175,6 +175,44 @@ public class ScreenTests : WindowTest
         app.Until(() => Moving() == 0, "멈추면 가라앉기", 10);
     }
 
+    [TestMethod, Feature("화면-4")]
+    public void 시각화를_바꾸면_바로_나오고_움직이며_멈추면_멈춘다()
+    {
+        Shot.SkipIfLocked();
+        var app = StartOpaque(Folder.Silent("가", tone: true));
+        var seek = app.Get("SeekSlider").Bounds;
+        var stage = (seek.Left, app.All("가수").Min(t => t.Bounds.Left < seek.Right ? t.Bounds.Bottom : int.MaxValue) + 4, seek.Right, seek.Top);
+        int Moving() { var first = Shot.Of(app.Window); Thread.Sleep(250); return first.Changed(Shot.Of(app.Window), stage); }
+        app.Click("SettingsButton");
+        app.OpenPage("모양");
+        var before = Shot.Of(app.Window);
+        foreach (string name in new[] { "오실로스코프", "아날로그 미터", "홀로그램 지형", "은하", "오로라", "스펙트럼" })
+        {
+            app.Choose("시각화 종류", name);
+            app.Until(() => Shot.Of(app.Window).Changed(before, stage) > 300 && Moving() == 0, $"{name}: 멈춰 있을 때 그리고 쉬기");
+            app.Click("PlayButton");
+            app.Until(() => Moving() > 50, $"{name}: 재생하면 움직이기");
+            app.Click("PlayButton");
+            app.Until(() => Moving() == 0, $"{name}: 멈추면 쉬기", 10);
+            before = Shot.Of(app.Window);
+        }
+        // 시각화의 왼쪽과 오른쪽 절반을 누르면 앞뒤로 바뀌고, 끝에서는 반대쪽 끝으로 이어진다. 열려 있는 설정 창도 따라온다
+        var (left, right) = (app.Get("이전 시각화").Bounds, app.Get("다음 시각화").Bounds);
+        Assert.IsTrue(left.Right <= right.Left + 1 && Math.Abs(left.Right - left.Left - (right.Right - right.Left)) <= 1, "왼쪽과 오른쪽이 절반씩이 아님");
+        Assert.IsTrue(left.Top >= stage.Item2 - 4 && left.Bottom - left.Top > 60, "누르는 자리가 시각화와 다름");
+        void Turn(string button, int id, string name)
+        {
+            app.Click(button);
+            app.Same(id, () => (int?)app.Saved("Visualizer") ?? 0, $"{button}: 저장");
+            app.Same(name, () => app.All("시각화 종류").First(e => e.Type == Windows.Win32.UI.Accessibility.UIA_CONTROLTYPE_ID.UIA_ComboBoxControlTypeId).State, $"{button}: 설정 창");
+        }
+        Turn("이전 시각화", 5, "오로라");
+        Turn("이전 시각화", 4, "은하");
+        Turn("다음 시각화", 5, "오로라");
+        Turn("다음 시각화", 0, "스펙트럼");
+        Turn("다음 시각화", 1, "오실로스코프");
+    }
+
     [TestMethod, Feature("화면-3")]
     public void 유리의_어둡기와_색이_창에_나타난다()
     {

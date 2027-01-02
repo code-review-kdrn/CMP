@@ -9,8 +9,8 @@ namespace MusicPlayer.Appearance;
 /// <param name="Solid">1이면 뒤가 전혀 비치지 않는다.</param>
 public readonly record struct GlassLook(Color Tone, double Tint, double Solid, double Dim, double Rim, bool Blur);
 
-/// <param name="Neon">네온사인처럼 막대 끝은 희게, 둘레의 빛은 진하게 그린다.</param>
-/// <param name="Full">막대 둘레에 빛이 번지고 바닥에 비치며, 화면 주사율에 맞춰 움직인다. false면 막대만 조금 뜸하게 움직여 부하를 줄인다.</param>
+/// <param name="Neon">네온사인처럼 막대 끝이나 선의 밝은 곳은 희게, 둘레의 빛은 진하게 그린다.</param>
+/// <param name="Full">둘레에 빛이 번지고 바닥에 비치며, 화면 주사율에 맞춰 움직인다. false면 빛 없이 조금 뜸하게 움직여 부하를 줄인다.</param>
 public sealed record SpectrumLook(Color[] Colors, bool Neon, bool Full = true);
 
 /// <summary>설정과 지금 곡의 앨범아트로 화면 색을 정한다. 화면은 Changed를 받아 다시 칠하기만 하면 된다.</summary>
@@ -63,6 +63,9 @@ public sealed class Theme
             return Color.FromArgb(255, Bright(tone.R), Bright(tone.G), Bright(tone.B));
         }
     }
+
+    /// <summary>설정에서 고른 시각화</summary>
+    public Visualizer Visualizer => Visualizers.Get(_settings.Visualizer);
 
     public SpectrumLook Spectrum => _settings.SpectrumTone == SpectrumPalettes.Art && _artColors is { } art
         ? new(art.Spectrum, true, _settings.SpectrumMaxQuality)

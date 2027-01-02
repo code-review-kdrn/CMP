@@ -15,7 +15,7 @@ using Windows.UI.ViewManagement;
 
 namespace MusicPlayer.Views;
 
-/// <summary>앨범아트, 곡 정보, 스펙트럼, 재생 조작.</summary>
+/// <summary>앨범아트, 곡 정보, 시각화, 재생 조작.</summary>
 public sealed partial class NowPlayingView : UserControl
 {
     private const double VolumeStep = 5;
@@ -71,13 +71,13 @@ public sealed partial class NowPlayingView : UserControl
         Titles.Attach(Art);
         Titles.LineResized += PlaceArt;
 
-        Wave.Source = player.ReadSpectrum;
-        Wave.Look = theme.Spectrum;
+        Wave.Attach(player);
+        ShowWave();
         Lamps.Source = player.ReadLevels;
         Art.Peeking += PeekArt;
         Art.Stopped += () => _peeked = null;        // 들어오지 않은 그림은 닫혔다
         Art.Swiped += back => { if (back) player.SkipBack(); else player.Next(); };
-        theme.Changed += () => Wave.Look = theme.Spectrum;
+        theme.Changed += ShowWave;
         settings.PropertyChanged += OnSettingChanged;
         player.TrackChanged += ShowTrack;
         player.StateChanged += ShowState;
@@ -101,6 +101,8 @@ public sealed partial class NowPlayingView : UserControl
         ShowState();
         ShowMode();
         ShowVolume();
+
+        void ShowWave() => Wave.Show(theme.Visualizer, theme.Spectrum);
     }
 
     /// <summary>잠깐 띄워 알릴 말. 버튼을 누르든 단축키를 누르든 똑같이 알리도록, 알릴 것이 있는 조작은 모두 여기서 한다.</summary>
@@ -114,7 +116,7 @@ public sealed partial class NowPlayingView : UserControl
         StopMoving();
     }
 
-    /// <summary>창을 끄는 동안 스펙트럼과 등, 가사를 멈춰 둔다.</summary>
+    /// <summary>창을 끄는 동안 시각화와 등, 가사를 멈춰 둔다.</summary>
     public bool Paused { set => Wave.Paused = Lamps.Paused = LyricsPanel.Paused = value; }
 
     // ------------------------------------------------------------ 배치
@@ -378,6 +380,10 @@ public sealed partial class NowPlayingView : UserControl
         if (HasLyrics) _settings.ShowLyrics = !_settings.ShowLyrics;
         else Noticed?.Invoke(Strings.NoLyricsNotice);
     }
+
+    private void PreviousWave_Click(object sender, RoutedEventArgs e) => _settings.Visualizer = Visualizers.Beside(_settings.Visualizer, -1).Id;
+
+    private void NextWave_Click(object sender, RoutedEventArgs e) => _settings.Visualizer = Visualizers.Beside(_settings.Visualizer, 1).Id;
 
     // ------------------------------------------------------------ 재생 상태
 

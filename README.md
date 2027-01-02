@@ -28,6 +28,8 @@ Everything is included, so you can install it without an internet connection or 
 
 <p><img src="docs/showcase/media/readme/clear.webp" width="100%" alt="The player as clear glass, with the night sky and mountains showing through"><br><b>Clear glass</b><br>Turn off "Blur background" to see what's behind the window as it is.</p>
 
+<p><img src="docs/showcase/media/readme/visualizers.webp" width="100%" alt="A different visualizer moving in the colors of the album art with each song"><br><b>Six visualizers to choose from</b><br>Spectrum, oscilloscope, analog meter, hologram terrain, galaxy and aurora, all in the colors of the album art. Click the left or right side of the visualizer to switch.</p>
+
 <table>
 <tr>
 <td width="50%" valign="top"><img src="docs/showcase/media/readme/glass.webp" width="100%" alt="Changing the transparency and color of the glass"><br><b>Glass, your way</b><br>Adjust transparency, darkness, color, edge shine and blur, and see the change right away.</td>
@@ -60,12 +62,12 @@ Everything is included, so you can install it without an internet connection or 
 <summary><b>See more features</b></summary>
 
 **Appearance**
-- The glass takes on the most prominent color in the album art. You can also choose from 4 preset glass colors and 7 spectrum colors.
+- The glass takes on the most prominent color in the album art. You can also choose from 4 preset glass colors and 7 visualizer colors.
 - To save GPU power, the background blur pauses while you drag the window, and drawing pauses while it's minimized.
 - The full window and the mini window each remember their own size and position.
 - You can open the playlist from a button in the mini window too.
 - The player shows the format and quality of the current song.
-- On a slower PC, you can turn off "Maximum quality" for the spectrum and the album art in the playlist to lighten the load.
+- On a slower PC, you can turn off "Maximum quality" for the visualizer and the album art in the playlist to lighten the load.
 
 **Playback**
 - Shuffle, repeat all and repeat one. Going back while shuffling retraces the songs in the order you heard them.

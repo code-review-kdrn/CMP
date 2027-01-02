@@ -38,7 +38,16 @@
             <views:TrackTitles.RenderTransform><CompositeTransform x:Name="TitleMove" /></views:TrackTitles.RenderTransform>
         </views:TrackTitles>
 
-        <controls:SpectrumView x:Name="Wave" Grid.Row="2" Grid.Column="1" />
+        <controls:VisualizerView x:Name="Wave" Grid.Row="2" Grid.Column="1" />
+        <!-- 시각화의 왼쪽 절반을 누르면 앞의 것으로, 오른쪽 절반을 누르면 다음 것으로 바꾼다 -->
+        <Grid Grid.Row="2" Grid.Column="1" Margin="{x:Bind Wave.Margin, Mode=OneWay}" Visibility="{x:Bind Wave.Visibility, Mode=OneWay}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition />
+                <ColumnDefinition />
+            </Grid.ColumnDefinitions>
+            <Button x:Name="PreviousWave" Style="{StaticResource HiddenButton}" Click="PreviousWave_Click" AutomationProperties.Name="{x:Bind text:Strings.PreviousVisualizer}" />
+            <Button x:Name="NextWave" Grid.Column="1" Style="{StaticResource HiddenButton}" Click="NextWave_Click" AutomationProperties.Name="{x:Bind text:Strings.NextVisualizer}" />
+        </Grid>
 
         <Grid Grid.Row="3" Grid.Column="1">
             <Grid.RowDefinitions>

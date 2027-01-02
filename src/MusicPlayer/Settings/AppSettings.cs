@@ -36,10 +36,12 @@ public sealed class AppSettings : INotifyPropertyChanged
     /// <summary><see cref="Appearance.GlassTones"/>의 Id.</summary>
     public int Tone { get; set => Set(ref field, value); } = Appearance.GlassTones.Art;
 
-    // 스펙트럼
+    // 시각화. 스펙트럼만 있을 때 지은 이름이 설정 파일에 남아 있어 그대로 쓴다
+    /// <summary><see cref="Appearance.Visualizers"/>의 Id.</summary>
+    public int Visualizer { get; set => Set(ref field, value); } = Appearance.Visualizers.Spectrum;
     /// <summary><see cref="Appearance.SpectrumPalettes"/>의 Id.</summary>
     public int SpectrumTone { get; set => Set(ref field, value); } = Appearance.SpectrumPalettes.Art;
-    /// <summary>스펙트럼의 모든 효과를 켠다. 느린 PC에서는 꺼서 가볍게 쓸 수 있다. <see cref="Appearance.SpectrumLook.Full"/> 참고.</summary>
+    /// <summary>시각화의 모든 효과를 켠다. 느린 PC에서는 꺼서 가볍게 쓸 수 있다. <see cref="Appearance.SpectrumLook.Full"/> 참고.</summary>
     public bool SpectrumMaxQuality { get; set => Set(ref field, value); } = true;
 
     // 재생목록

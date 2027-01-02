@@ -21,10 +21,12 @@ public static class SettingsCatalog
                 new SliderSetting(s, x => x.TintStrength) { Label = Strings.TintStrength },
                 new SliderSetting(s, x => x.Rim) { Label = Strings.Rim },
             ]),
-            new(Strings.Spectrum,
+            new(Strings.Visualizer,
             [
+                new ChoiceSetting(s, x => x.Visualizer, [.. Visualizers.All.Select(v => new Choice(v.Id, v.Name()))])
+                    { Label = Strings.VisualizerKind },
                 new ChoiceSetting(s, x => x.SpectrumTone, [.. SpectrumPalettes.All.Select(p => new Choice(p.Id, p.Name())), new(SpectrumPalettes.Art, Strings.FromArt)])
-                    { Label = Strings.SpectrumColor },
+                    { Label = Strings.VisualizerColor },
                 new ToggleSetting(s, x => x.SpectrumMaxQuality) { Label = Strings.MaxQuality, Description = Strings.MaxQualityHint },
             ]),
             new(Strings.Lyrics,

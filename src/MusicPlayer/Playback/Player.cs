@@ -22,7 +22,7 @@ internal sealed partial class TrackList : ObservableCollection<Track>
 }
 
 /// <summary>재생목록과 재생 상태. 목록이 비어 있을 수 있다.</summary>
-public sealed class Player
+public sealed class Player : ISoundSource
 {
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(50) };
     private readonly OutputDevices _devices = new();
@@ -363,6 +363,16 @@ public sealed class Player
         else _engine.ReadSpectrum(bars);
         return true;
     }
+
+    public bool ReadWave(float[] left, float[] right)
+    {
+        if (!IsPlaying) return false;
+        if (_engine is not null) _engine.ReadWave(left, right);
+        else { Array.Clear(left); Array.Clear(right); }
+        return true;
+    }
+
+    public (SoundLevel Left, SoundLevel Right)? ReadMeter() => !IsPlaying ? null : _engine?.ReadMeter() ?? default;
 
     /// <summary>지금 들리는 소리의 왼쪽과 오른쪽 채널 밝기(0~1). 음소거했으면 0, 재생 중이 아니면 null.</summary>
     public (double Left, double Right)? ReadLevels() => !IsPlaying ? null : _volume == 0 || _engine is null ? (0, 0) : _engine.ReadLevels();

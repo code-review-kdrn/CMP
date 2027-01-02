@@ -139,7 +139,7 @@ git에 올린 21개 버전에 1~3번 기준을 적용하면 18개가 전체, 3�
 | 소리-5 | 공유 모드 출력 | `SharedOutput.cs` `IOutput.cs` `AudioEngine.cs` | 소리가 나지 않는다 | 자동, 직접 | 높음 |
 | 소리-6 | 독점 모드, 안 되면 공유 모드로 바꾸고 이유 알리기 | `ExclusiveOutput.cs` `ExclusiveFormat.cs` `IOutput.cs` `AudioEngine.cs` | 소리가 나지 않거나 잡음이 난다 | 직접 | 높음 |
 | 소리-7 | 장치 고르기, 뽑았다 꽂기, 기본 장치 변경 따라가기 | `OutputDevices.cs` `AudioEngine.cs` `Player.cs` | 헤드폰을 뽑은 뒤 소리가 안 나온다 | 직접 | 높음 |
-| 소리-8 | 스펙트럼과 좌우 등에 쓰는 값 | `SpectrumAnalyzer.cs` `ChannelMeter.cs` | 빛이 소리와 맞지 않는다 | 자동 | 낮음 |
+| 소리-8 | 시각화와 좌우 등에 쓰는 값: 스펙트럼, 파형, 실제 크기(dB) | `SpectrumAnalyzer.cs` `ChannelMeter.cs` `ISoundSource.cs` | 빛이 소리와 맞지 않거나 아날로그 미터가 틀린 값을 가리킨다 | 자동 | 낮음 |
 
 ### 재생목록
 
@@ -188,7 +188,7 @@ git에 올린 21개 버전에 1~3번 기준을 적용하면 18개가 전체, 3�
 | 화면-1 | 큰 창, 납작한 창, 좁은 창의 배치 | `NowPlayingView.xaml` `NowPlayingView.xaml.cs` `Labels.cs` | 버튼이 가려지거나 겹친다 | 창 | 높음 |
 | 화면-2 | 창 위치와 크기, 최대화, 재생목록 폭 기억 | `GlassWindow.cs` `Splitter.xaml` `Splitter.xaml.cs` `AppSettings.cs` | 창이 화면 밖에 뜬다 | 창, 직접 | 높음 |
 | 화면-3 | 유리: 투명도, 어둡기, 색, 농도, 테두리, 흐림 | `GlassPanel.xaml` `GlassPanel.xaml.cs` `GlassTones.cs` `Theme.cs` `Backdrops.cs` `ClearWindow.cs` | 창이 검거나 글자가 안 보인다 | 창, 직접 | 중간 |
-| 화면-4 | 스펙트럼과 좌우 등 | `SpectrumView.cs` `SpectrumBars.cs` `SpectrumGlow.cs` `SpectrumPalettes.cs` `ChannelLamps.cs` `PixelSurface.cs` `FrameLoop.cs` | 안 움직이거나 PC가 느려진다 | 창, 직접 | 중간 |
+| 화면-4 | 시각화 여섯 가지(스펙트럼, 오실로스코프, 아날로그 미터, 홀로그램 지형, 은하, 오로라)와 좌우 등 | `Visualizers.cs` `VisualizerView.cs` `SpectrumView.cs` `SpectrumBars.cs` `SpectrumGlow.cs` `SpectrumPalettes.cs` `LightView.cs` `LightCanvas.cs` `LightGlow.cs` `LightInk.cs` `LightPainter.cs` `ScopePainter.cs` `NeedlePainter.cs` `TerrainPainter.cs` `GalaxyPainter.cs` `AuroraPainter.cs` `ChannelLamps.cs` `PixelSurface.cs` `FrameLoop.cs` | 안 움직이거나 PC가 느려진다 | 자동, 창, 직접 | 중간 |
 | 화면-5 | 앨범아트를 끌어 곡 넘기기 | `ArtView.cs` `ArtCard.xaml` `ArtCard.xaml.cs` `SurfaceBrush.cs` | 그림과 곡이 다르다 | 창, 직접 | 중간 |
 | 화면-6 | 가장자리 옅어짐, 긴 제목 | `EdgeFade.cs` `SideFade.cs` `TrackTitles.cs` `VisualTree.cs` | 글자가 잘린다 | 창 | 낮음 |
 | 화면-7 | 알림과 질문 창 | `TopPopup.cs` `Words.cs` | 알림이 안 보이거나 안 사라진다 | 창 | 중간 |
@@ -242,7 +242,7 @@ git에 올린 21개 버전에 1~3번 기준을 적용하면 18개가 전체, 3�
 - [ ] (목록-13) 목록을 잡아 넘기면 손을 따라온다.
 - [ ] (화면-2) 모니터 두 대에서 쓰다가 하나를 빼도 창이 보이는 곳에 뜬다.
 - [ ] (화면-3) 흐림을 켜고 끈 채로 창을 끌 때 모양이 깨지지 않는다.
-- [ ] (화면-4) 스펙트럼이 부드럽고, 최소화하면 GPU를 쓰지 않는다.
+- [ ] (화면-4) 여섯 가지 시각화가 모두 부드럽고, 최소화하면 GPU를 쓰지 않는다.
 - [ ] (화면-5) 앨범아트를 끌어 이전 곡과 다음 곡으로 넘어가고, 덜 끌면 제자리로 돌아온다.
 
 **설치본: 가상 머신에서 확인한다**
